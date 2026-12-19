@@ -106,3 +106,8 @@ Parameters that newer models reject, such as `temperature`, are left out of the 
 
 With `.reasoning`, GPT-5 and later OpenAI models use high effort and no output limit unless you set
 `reasoningEffort` or `maxTokens`.
+
+OpenAI requests that carry tools and name GPT-5 or later go to OpenAI's Responses API, because those
+models refuse tools on Chat Completions when they reason. You use the same methods and get the same
+``LLM/LLM/ConversationResponse``, with three differences: `frequencyPenalty` isn't sent, PDFs reach the
+model instead of a placeholder, and a stream that breaks off early throws.

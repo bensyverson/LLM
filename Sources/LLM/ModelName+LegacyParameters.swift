@@ -49,15 +49,16 @@ extension LLM.OpenAICompatibleAPI.ModelName {
     }
 
     /// Whether reasoning follows GPT-5's rules: no output cap unless the caller sets one, and high effort by default.
-    ///
-    /// On OpenAI this covers every numbered GPT model since GPT-5. The o-series and unnumbered
-    /// names are left out because they don't all take the same effort values.
     func usesGPT5ReasoningDefaults(from provider: LLM.Provider) -> Bool {
-        if isGPT5 {
-            return true
-        }
-        guard provider.isOpenAI, !isLegacySamplingGPT else { return false }
-        return rawValue.prefixMatch(of: /(ft:)?gpt-[0-9]/) != nil
+        isGPT5 || (provider.isOpenAI && isGPT5OrLater)
+    }
+
+    /// Whether this is a numbered GPT model since GPT-5, fine-tunes included.
+    ///
+    /// The o-series and unnumbered names are left out: they differ in the effort values
+    /// and endpoints they accept.
+    var isGPT5OrLater: Bool {
+        !isLegacySamplingGPT && rawValue.prefixMatch(of: /(ft:)?gpt-[0-9]/) != nil
     }
 
     private func matchesClaude(_ names: [String]) -> Bool {

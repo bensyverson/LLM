@@ -70,6 +70,9 @@ public actor LLM {
     /// How long a request may go without receiving data before it fails, in seconds.
     let timeout: TimeInterval
 
+    /// Carries requests that go through the provider-neutral core.
+    var transport: any Transport = NetworkTransport()
+
     /// Creates an LLM instance configured for the given provider.
     ///
     /// - Parameters:

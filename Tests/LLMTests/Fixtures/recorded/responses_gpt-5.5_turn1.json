@@ -1,0 +1,128 @@
+{
+  "access_programs": null,
+  "background": false,
+  "billing": {
+    "payer": "developer"
+  },
+  "completed_at": 1797693228,
+  "created_at": 1797693225,
+  "error": null,
+  "frequency_penalty": 0.0,
+  "id": "resp_066fad62cfeaf97e016b269f295a8487d189764ab300a2ecbf",
+  "image": {
+    "context_compression": "disabled"
+  },
+  "incomplete_details": null,
+  "input_transformations": [],
+  "instructions": null,
+  "max_output_tokens": 4000,
+  "max_tool_calls": null,
+  "model": "gpt-5.5-2026-04-23",
+  "moderation": null,
+  "object": "response",
+  "output": [
+    {
+      "content": [],
+      "encrypted_content": "gAAAAABrJp8sVWDCy747Nu1OxvoqeJ7jxHQH5BgLt5MamPNXv1i-FT6valfTgCWO9oxFw0q-TdC_fuZLItUMshXy6KdwdyYzcnrPtzDEyZT_3UBtukHq-Q13am-DwI4LAvn6dCU_67ZQYlY_kXgrPy_ISnSK-E24pZTRv7KLNwLO8WywpH9e2ev0oOfMK2X0uDV7h8rJfgVdoXe0FURwfT8izhlJL6jP4vs8Diam6RVtjoYb9JomuFXzVLVi4rNEOjiAvkkSmW8n9x_Tzi2vYSqlZvVX6NacHUEOlF_QtEbKqLLDa_KL62OJp6gJgmrtNmdO-SJ4lmj6FeDCgVd76teYmDBWwtL81BUzQFexnAaBev3RFD6i2Otc2Cm2qrh5aL7YNrh5_okKvX7EGTnz6T04hf1o24FLPrAH3wA2Z-Z9asrUfAFXA1AKJ6HCVFxYmD4l9uU7XnRoXN57-QSQqZ8k_s8FjE4BDGbWpmyzoba8D3YTUYhQCLA0jV_RZdSfRB9g68ULcvImiG5FTdHaz2CvPaxhX4Qx74vIvT1F0YS4PyFH9TvWbnvQmCYntMyaumzfygEl8tgLlPyZKV6SuzXm8zkgLbPxiPnUvQJXDa8WJyOeSzVFG_UmCxJfSg8beIoKZrAOWums0te26lkLeFhhSfmmF2PfDQnRl5UFoWAZClqa35MOqmglE6pfnbAODfP3czFvVKaMLaRtYgximk3sgtgPA_JGksYs0Eq3BeKghTMG1BVsUjJk87wGLi5O2prP4Sok4eexawzUfQpV5tTV_wkLWhP2YPYVD6XEOhIm2GhBAHe_UExDwDRrRFqsS_-bHNlQV8Jg-hLFJkDeSJEueCihfWjHQqGJe_b57LkUmm9aabQpI-JjVKJX-FZo00s143jAbZHKBuiMQ4CFf_sBxJ_ZM2f0J67YwRvc-9egaI3RAYKlkatvBYKo6TxmBGSgrKZnaq5FOXstM9jjLHJj4h1dvtbZrftM5mkjhwU89PB-syVuysLb2P0kmA4p21nm9VeqxhqyUqahv5OvIPoRDGU5yGDgSm3hCoZeV5w1TTetzoD3k4lFADeSV17Jv9OTmYq3KzA1dbmZvUe3FvipGdX1YmX-1Q_1L8WwxVnUg1WvCEcJOte7CVug8pc58y70nbaEzNylOQfmjfnuHnvAf3_WC-FK2ZIE5nCBYrEUyDrtiz-Wcq15rHD7cH9T1fLIJB44Mnv2OH2oWmwCMzMil-nFAGaYBW8h_lLQhvuxuqF3lqOCHpoeI9Y8r6s3Mr_STP8nlpPP9OTw9dwgFitTK3hVlRWCvQVpoPCYXADlZ5V2rJR5BOVBCMEqIPsJqPb90aVS9HoB1VCXrbOFzHoakeVtrmS4kWVMu3iQxDJpCyU8WaKA8xx4QwT_d8tKJ_rwaZSLTQ0feJ5T995Jv-V4jZtj5BCXPPi1KExE4qzmr--tnamVM4mU3JX-nkP_pgH_oKuwkd4H4UeeMCCQxTb6WkV2hNaqwS6-FKp45k2zjdwsm6yPe9TeXozBpig6N6mPn0Rg03fOAgMuDXXxC7jkl5lPoutotKe7dqb5nmMwZa9W1SkMIE_rxV5UE9CBQ6-dnV2-IHBmPTI8SmQUVW9c-smW_YUvcqsKTmU2Gq3R8FFVl_0mQnPcrMYSWJrgRM4yatxoRrqJgadqQB8iik3KmHwLvE_894AyFYZD9b6_-aTPS1TozgxlrKY8xILQ7BBEdOTYM7yDd4zxEvqr660CKUy9PXZxH5uTqjv4Vt_H4dOaROpsqpXWgD6lMc78szUuxPPo_qngZN1BPHrlIta0jTxGWaCcyKYQaLuHkTWYxOcHCpnlF5c6wjoW5mImoUqQ5dwxohk1AyUdyyAwH7_YkersKGhe67h2jZSoc43NePC6Yc83RGtYHgV4EiEGOm76DRwBX-y1i6CfHPAprtD5R0R3EkOUsrIqTF2PAhr7jFVQmiCOPJyu6o-LRwNVjRdOXBCY5Wg4LoToP4xh-d1Y3ZB5j17bQZTjvkpAfecO7-8Fe7Rk6L0qw9MENu2DcTBKq5y1Kv6dCCecOYhO2X_tNXmHJ4VP-yTs6PR9nYkbv9Bsx0ID3ySUvYCWP0kavkXGCha7weVBi6Kq4O7knuDLVMhwL-0yMTKTegH4nHaEqtC2xZhxtTidM_amaPtgT-wSnXf98fMXnBjPMreL-0Que-uBiH__I38vyktzBq4y0E2VlAINeszfwPS6LBmjgtTPDQzpH6tiJtOFdSesGoHu_lvwJ698XET44D8tCxQfX5IDT68eGqcov5X77vkv4TBR_c22y07q5c-IU8cBMu45NKotCMDSYskWhHFDPGn57dWlFsDcHL32WEbHn4zSdnUnFMTS0FGfZPTx-f0E0LHmKnSuK1sAKe3oAA9Y3bAZEUyU57RTSJQaBedKBhZ7nWBBDNo0wHHGzxoQuiqPwmTmbp3OwBC3BjzRojaQGpqUxdMHjIySaPi2sE_wPO5BWlWmpjjzHYDMaAuoX6aNQoGcSrA5ES6ABSY5hcyUIzCPNuOJVv1xbTJZ_eQlSbJSlGB14ysx8wVl40AN843AWy_ol9PIukyLMe9Dc07FHbBr1doEtmhiVNaFRL3PNVzsgIgi7ruDKUi4VoOwSdKJ3nVcfDMq7tYk3PY2mmXjQfzDa6pwi6tvv8NnQsawSfYSn5wijeA1G9sZFDNwBBGdSFhn0NLhlswZmEQmuP_Jjy7Z97pM3jNDdxlaxxSiZcQAaR17oNcRSlUy-_TaQ_y1j3ebPe3TDdmKp7u3ICbDWXSn4tzJ3B_2JqezadX_kUZL7ui8CNS8Nc7pHMrdzMRmAAeUm9QiEFuOrTXCjbsn6IFRX-Uin88x49SVb-EqBF-XNmPkM-0D-I2Orvo_tZ-weuI3j0MKnl6KULmE4gjQEdl1k0NU2HyuW-i2Ug5Y2Y-DyytIza1EPjnCa1ugBo5OQwcm8WBtPP95xetxGN4kOnS6rWH-buEqxdn-Ar-up87VH1lpPZXYrZvcZW1PlK7Ss9MIXgVh4v4lf0nemZi3iAGXoZmUT3m3gspLCvpNBazM-mhHYZ9ibj016zW9Cf2QQBvv-9g0nqgX3-HEK-xbPWtTMdEEAJ6OTLx7XC3SmkyzVVT4SIqwLvpIkPzS_8CzTH2K1tES1mjTSpBbLWa1-jCSertGBXwrT7UMw12U966OFKZRoJaAhbYOWpT_qmUINciC7UTgBYbQ698cB_3jqVMEG23ezU24jLWdJz8uMEDcYwFnoRqWtTJeUTyJAfjPbnBJoXppMnrI_G8Ui_ofCE9MK1nBSHYduoQ=",
+      "id": "rs_066fad62cfeaf97e016b269f29d35487d1905388b2337ff0f4",
+      "summary": [
+        {
+          "text": "**Calculating and calling tools**\n\nI need to solve a problem that requires a careful computation and a tool call. Let’s say total cost is T. Ana paid 2/5 of T, leaving 3/5 T. Ben then paid 3/7 of that remainder, which is 9/35 of T. This leaves 4/7 of 3/5 T, equating to 12/35 T, which equals 36. So, I can find T by calculating T = 36 * 35 / 12, which gives me 105. Now I need to call the tool to get weather for Paris!",
+          "type": "summary_text"
+        }
+      ],
+      "type": "reasoning"
+    },
+    {
+      "arguments": "{\"city\":\"Paris\"}",
+      "call_id": "call_7d2fb60c22ca417384a105f0143f4b3a",
+      "id": "fc_066fad62cfeaf97e016b269f2c2d5087d18113f2915d9edfd3",
+      "name": "get_weather",
+      "status": "completed",
+      "type": "function_call"
+    }
+  ],
+  "parallel_tool_calls": true,
+  "presence_penalty": 0.0,
+  "previous_response_id": null,
+  "prompt_cache_key": null,
+  "prompt_cache_retention": "24h",
+  "reasoning": {
+    "context": "current_turn",
+    "effort": "medium",
+    "mode": "standard",
+    "summary": "detailed"
+  },
+  "safety_identifier": null,
+  "service_tier": "default",
+  "status": "completed",
+  "store": false,
+  "temperature": 1.0,
+  "text": {
+    "format": {
+      "type": "text"
+    },
+    "verbosity": "medium"
+  },
+  "tool_choice": "auto",
+  "tool_usage": {
+    "image_gen": {
+      "input_tokens": 0,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 0
+      },
+      "output_tokens": 0,
+      "output_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 0
+      },
+      "total_tokens": 0
+    },
+    "web_search": {
+      "num_requests": 0
+    }
+  },
+  "tools": [
+    {
+      "description": "Look up the current weather in a city.",
+      "name": "get_weather",
+      "output_schema": null,
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "type": "object"
+      },
+      "strict": true,
+      "type": "function"
+    }
+  ],
+  "top_logprobs": 0,
+  "top_p": 0.98,
+  "truncation": "disabled",
+  "usage": {
+    "input_tokens": 89,
+    "input_tokens_details": {
+      "cache_write_tokens": 0,
+      "cache_write_tokens_details": {
+        "ttl_12h_tokens": 0,
+        "ttl_30m_tokens": 0
+      },
+      "cached_tokens": 0
+    },
+    "output_tokens": 111,
+    "output_tokens_details": {
+      "reasoning_tokens": 91
+    },
+    "total_tokens": 200
+  },
+  "user": null,
+  "metadata": {}
+}

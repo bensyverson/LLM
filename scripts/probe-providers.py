@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Probe live provider behaviour that LLM's request shaping depends on.
 
-Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams ...]
+Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses ...]
 
 --save also writes each successful raw response to Tests/LLMTests/Fixtures/recorded,
 for use as a test fixture. Only response bodies are saved, never headers or keys.
 `streams` records raw Mistral responses, streamed and not.
+`responses` records a two-turn tool loop on OpenAI's Responses API, streamed and not.
 
 Models run in parallel, at most 8 at a time; each model's probes run in order.
 
@@ -283,6 +284,36 @@ def streams(model):
     emit(f"{model + ' stream':58} 200  content shapes={shapes}")
 
 
+def responses(model):
+    """Record a two-turn tool loop on OpenAI's Responses API, for the coder's tests."""
+    h = {"authorization": "Bearer " + KEYS["OPENAI_API_KEY"], "content-type": "application/json"}
+    url = "https://api.openai.com/v1/responses"
+    items = [{"role": "user", "content": HARD}]
+    body = {"model": model, "input": items, "tools": RESP_TOOL, "max_output_tokens": 4000, "store": False,
+            "include": ["reasoning.encrypted_content"], "reasoning": {"effort": "medium", "summary": "auto"}}
+    show = lambda b: (f"status={b['status']} items={[(o['type'], o.get('phase')) for o in b['output']]} "
+                      f"summaries={[len(o['summary']) for o in b['output'] if o['type'] == 'reasoning']} usage={b['usage']}")
+    st, b = post(url, h, body)
+    report(f"responses {model} turn1", st, b, show)
+    results = [{"type": "function_call_output", "call_id": o["call_id"], "output": "18C, rain"}
+               for o in b.get("output") or [] if o["type"] == "function_call"]
+    if results:
+        report(f"responses {model} turn2", *post(url, h, {**body, "input": items + b["output"] + results}), show)
+    followup = {**body, "input": items + b["output"] + results} if results else None
+    for turn, sent in [("turn1", body), ("turn2", followup)]:
+        if not sent:
+            continue
+        req = urllib.request.Request(url, json.dumps({**sent, "stream": True}).encode(), h)
+        with urllib.request.urlopen(req, timeout=180) as r:
+            raw = r.read()
+        save(f"responses {model} {turn}_stream.txt", raw)
+        kinds = {}
+        for line in raw.decode().splitlines():
+            if line.startswith("event: "):
+                kinds[line[7:]] = kinds.get(line[7:], 0) + 1
+        emit(f"{'responses ' + model + ' ' + turn + ' stream':58} 200  events={kinds}")
+
+
 PROBES = {
     "reasoning": (reasoning, ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna",
                               "qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5"]),
@@ -291,6 +322,7 @@ PROBES = {
     "anthropic": (anthropic, ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]),
     "openrouter": (openrouter, ["google/gemini-4-argon", "google/gemini-3.8-flash"]),
     "mistral": (mistral, ["mistral-5-flash", "mistral-5-nano", "devstral-latest", "mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"]),
+    "responses": (responses, ["gpt-5.5", "gpt-6.3-astra"]),
     "streams": (streams, ["mistral-large-4", "mistral-5-flash"]),
 }
 

@@ -105,49 +105,55 @@ public extension LLM {
         }
 
         let request = effectiveConversation.request(for: provider)
-        let jsonData = try requestEncoder.encode(request)
-        let (response, httpResponse) = try await api.chatCompletion(with: jsonData, timeout: timeout)
+        let response: OpenAICompatibleAPI.ChatCompletionResponse
+        if request.needsResponses(from: provider) {
+            let rerouted = try await chatThroughResponses(request, inference: conversation.configuration.inference)
+            response = rerouted.response
+            warnings += rerouted.warnings
+        } else {
+            let jsonData = try requestEncoder.encode(request)
+            let (received, httpResponse) = try await api.chatCompletion(with: jsonData, timeout: timeout)
+            response = received
 
-        // Adapt rate limits from response headers
-        if let info = RateLimitInfo.parse(from: httpResponse, provider: provider) {
-            await chatRateLimiter.updateLimits(
-                maxRequests: info.requestLimit,
-                maxTokens: info.tokenLimit,
-            )
+            // Adapt rate limits from response headers
+            if let info = RateLimitInfo.parse(from: httpResponse, provider: provider) {
+                await chatRateLimiter.updateLimits(
+                    maxRequests: info.requestLimit,
+                    maxTokens: info.tokenLimit,
+                )
+            }
         }
-
-        // Extract text content (may be nil if response is tool-calls-only)
-        let text = response.joinedText
-
-        // Extract thinking content from Anthropic extended thinking blocks or OpenAI reasoning_content
-        let thinking = response.joinedThinking
-
-        // Extract tool calls from OpenAI format (choices) or Anthropic format (content)
-        let toolCalls: [OpenAICompatibleAPI.ToolCall] = Self.extractToolCalls(from: response)
 
         // If we got neither text nor tool calls, the response is unparseable
-        if text == nil, toolCalls.isEmpty {
+        if response.joinedText == nil, Self.extractToolCalls(from: response).isEmpty {
             throw LLMError.parseResponse(response)
         }
+        return Self.conversationResponse(from: response, to: conversation, warnings: warnings)
+    }
 
-        // Build updated conversation based on what the response contains
-        let updatedConversation: Conversation
+    /// Reads a raw response and appends it to the conversation it answers.
+    internal static func conversationResponse(
+        from response: OpenAICompatibleAPI.ChatCompletionResponse,
+        to conversation: Conversation,
+        warnings: [String],
+    ) -> ConversationResponse {
+        // Text may be nil if the response is tool calls only
+        let text = response.joinedText
+        let toolCalls = extractToolCalls(from: response)
+
+        var updated = conversation
+        if let text {
+            updated = updated.addingAssistantMessage(text)
+        }
         if !toolCalls.isEmpty {
-            // Assistant responded with tool calls — may also include text
-            var conv = conversation
-            if let text {
-                conv = conv.addingAssistantMessage(text)
-            }
-            updatedConversation = conv.addingAssistantToolCallMessage(toolCalls)
-        } else {
-            updatedConversation = conversation.addingAssistantMessage(text!)
+            updated = updated.addingAssistantToolCallMessage(toolCalls)
         }
 
         return ConversationResponse(
             text: text,
-            thinking: thinking,
+            thinking: response.joinedThinking,
             toolCalls: toolCalls,
-            conversation: updatedConversation,
+            conversation: updated,
             rawResponse: response,
             warnings: warnings,
         )

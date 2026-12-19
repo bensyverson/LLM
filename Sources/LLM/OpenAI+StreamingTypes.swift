@@ -23,7 +23,7 @@ public extension LLM {
     }
 
     /// An incremental update to a tool call during streaming.
-    struct ToolCallDelta: Sendable {
+    struct ToolCallDelta: Friendly {
         /// The index of this tool call in the response (for multi-tool responses).
         public let index: Int
         /// The tool call ID (present on the first delta for this tool call).

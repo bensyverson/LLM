@@ -123,6 +123,13 @@ extension LLM {
 
         // Build request with streaming enabled
         var request = effectiveConversation.request(for: provider)
+        if request.needsResponses(from: provider) {
+            let (response, warnings) = try await streamThroughResponses(
+                request, inference: conversation.configuration.inference, continuation: continuation,
+            )
+            finish(with: response, to: conversation, warnings: warnings, continuation: continuation)
+            return
+        }
         request.stream = true
         if provider.isOpenAI {
             request.stream_options = OpenAICompatibleAPI.StreamOptions(include_usage: true)
@@ -185,36 +192,20 @@ extension LLM {
         }
 
         // Build final response from accumulator
-        let rawResponse = accumulator.buildResponse(isAnthropic: isAnthropic)
-
-        let text = rawResponse.joinedText
-        let thinking = rawResponse.joinedThinking
-
-        let toolCalls = Self.extractToolCalls(from: rawResponse)
-
-        // Build updated conversation (same logic as non-streaming path)
-        let updatedConversation: Conversation
-        if !toolCalls.isEmpty {
-            var conv = conversation
-            if let text {
-                conv = conv.addingAssistantMessage(text)
-            }
-            updatedConversation = conv.addingAssistantToolCallMessage(toolCalls)
-        } else if let text {
-            updatedConversation = conversation.addingAssistantMessage(text)
-        } else {
-            updatedConversation = conversation
-        }
-
-        let conversationResponse = ConversationResponse(
-            text: text,
-            thinking: thinking,
-            toolCalls: toolCalls,
-            conversation: updatedConversation,
-            rawResponse: rawResponse,
-            warnings: warnings,
+        finish(
+            with: accumulator.buildResponse(isAnthropic: isAnthropic),
+            to: conversation, warnings: warnings, continuation: continuation,
         )
-        continuation.yield(.completed(conversationResponse))
+    }
+
+    /// Yields the complete response and ends the stream.
+    private func finish(
+        with response: OpenAICompatibleAPI.ChatCompletionResponse,
+        to conversation: Conversation,
+        warnings: [String],
+        continuation: AsyncThrowingStream<StreamEvent, Error>.Continuation,
+    ) {
+        continuation.yield(.completed(Self.conversationResponse(from: response, to: conversation, warnings: warnings)))
         continuation.finish()
     }
 

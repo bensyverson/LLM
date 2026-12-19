@@ -1,6 +1,6 @@
 # LLM modernization plan
 
-Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 and 1 are done and accepted (2026-12-19). Next: Phase 2.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
+Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 2 are done and accepted (2026-12-19). Next: Phase 3.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
 
 ## 1. Verdict on the hypothesis
 
@@ -76,7 +76,7 @@ public extension LLM {
     }
 
     enum Block: Friendly {                           // hand-written, type-tagged Codable
-        case text(String)
+        case text(String, phase: Phase? = nil)
         case image(data: Data, mediaType: String)
         case document(data: Data, mediaType: String, title: String?)
         case audio(data: Data, format: AudioFormat)
@@ -97,11 +97,12 @@ public extension LLM {
         public var audio: AudioClip?
         public var warnings: [String]
         public var text: String? { get }             // all text blocks joined
+        public var finalAnswer: String? { get }      // the same, without commentary
         public var reasoning: String? { get }        // all readable reasoning joined
         public var toolCalls: [ToolCall] { get }
     }
 
-    enum Event: Friendly { case text(String), reasoning(String), toolCall(ToolCallDelta), completed(Response) }
+    enum Event: Friendly { case text(String, phase: Phase? = nil), reasoning(String), toolCall(ToolCallDelta), completed(Response) }
 
     // Open strings, following ModelName's pattern, so a new rung needs no release.
     struct Effort: RawRepresentable, Friendly { /* .none .minimal .low .medium .high .xhigh .max */ }
@@ -188,7 +189,7 @@ print(r.text ?? "")
 
 // Streaming (no await needed to create the stream)
 for try await event in llm.stream(request) {
-    if case .text(let delta) = event { print(delta, terminator: "") }
+    if case .text(let delta, _) = event { print(delta, terminator: "") }
 }
 
 // Tools across two turns; reasoning travels inside response.message untouched
@@ -417,6 +418,18 @@ Found while implementing Phases 0 and 1:
 - Old streams throw a new case, `OpenAIError.providerError(code:message:)`, since `badResponseCode(Int)` cannot carry the message. Errors inside a non-streaming 200 throw it too.
 - On Linux the streaming timeout is a limit on the whole stream, so it is only ever raised above today's 300 seconds. Not run on Linux.
 - `.reasoning` with GPT-6 and later now follows the GPT-5 rules on `.openAI`: no output cap unless the caller sets one, and high effort by default (owner agreed 2026-12-19). The o-series and unnumbered names are unchanged.
+
+Found while implementing Phase 2:
+
+- **Text carries OpenAI's `phase`** (owner agreed 2026-12-19): `Block.text(String, phase: Phase? = nil)` and `Event.text(String, phase: Phase? = nil)`, with `Phase` an open string. `nil` means the provider didn't say. `Response.text` joins everything; `Response.finalAnswer` leaves out commentary. Only Responses sends it back.
+- The reroute covers numbered GPT models from GPT-5 on. The o-series and unnumbered names stay on Chat Completions, where they work today.
+- The reroute asks for a reasoning summary only with `.reasoning`. I believe OpenAI can refuse summaries to unverified organizations (not checked), which would break `.direct` callers for something they never asked for.
+- Old conversations have nowhere to keep reasoning items, so rerouted callers still lose reasoning between turns. The new API keeps it.
+- A rerouted PDF is sent as a real file; Chat Completions sent a placeholder. Images and PDFs on Responses are tested offline only.
+- `LLM+Responses.swift` passes network errors through unwrapped. The public `send` must turn them into `APIError(.transport)`.
+- `Request.wire`, `facts`, `caching` and the audio members are left for the phases that use them.
+- The Linux half of `NetworkTransport` has not been compiled: no Linux toolchain was available.
+- Live check: `LLM_LIVE_TESTS=1 OPENAI_API_KEY=... swift test --filter Live`. Passed on `.flagship`, gpt-6.3-astra and gpt-6-luna, two turns each, whole and streamed.
 
 ### Critical Files for Implementation
 - Sources/LLM/LLM+Conversation.swift
