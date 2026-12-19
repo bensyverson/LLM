@@ -6,7 +6,6 @@
 import Foundation
 
 extension ResponsesCoder {
-    /// Reads a whole, successful HTTP reply.
     static func response(from data: Data, reply: HTTPReply) throws -> LLM.Response {
         guard let root = try? JSONDecoder().decode(JSONValue.self, from: data) else {
             throw malformed(reply, body: data)

@@ -5,9 +5,8 @@
 
 import Foundation
 
-/// Turns the events of a streamed Responses reply into deltas, then into the same
-/// ``LLM/Response`` the whole reply would have given.
-struct ResponsesStream {
+/// Collects the finished items of a streamed Responses reply.
+struct ResponsesStream: ReplyStream {
     private let reply: HTTPReply
     /// Finished output items by position. The first version of an item is provisional: its
     /// encrypted reasoning changes by the time it is done, so only the finished one is kept.
@@ -16,20 +15,15 @@ struct ResponsesStream {
     private var toolIndexes: [Int: Int] = [:]
     /// The phase of each message, by position in the output.
     private var phases: [Int: LLM.Phase] = [:]
-    /// The summary the last reasoning delta belonged to.
-    private var currentThought: [Int]?
+    private var thoughts = ThoughtSeparator()
     private var hasUnreadableEvent = false
 
-    /// The complete reply, once the final event has arrived.
     private(set) var response: LLM.Response?
 
     init(reply: HTTPReply) {
         self.reply = reply
     }
 
-    /// Takes one event's `data:` payload and returns the deltas it carries.
-    ///
-    /// - Throws: ``LLM/APIError`` if the event reports that the reply failed.
     mutating func receive(_ payload: String) throws -> [LLM.Event] {
         guard let event = try? JSONDecoder().decode(JSONValue.self, from: Data(payload.utf8)) else {
             hasUnreadableEvent = true
@@ -45,9 +39,9 @@ struct ResponsesStream {
         case "response.output_text.delta" where !delta.isEmpty:
             return [.text(delta, phase: phases[position])]
         case "response.reasoning_summary_text.delta" where !delta.isEmpty:
-            return [.reasoning(separated(delta, thought: [position, event["summary_index"]?.intValue ?? 0]))]
+            return [.reasoning(thoughts.separate(delta, thought: [position, event["summary_index"]?.intValue ?? 0]))]
         case "response.reasoning_text.delta" where !delta.isEmpty:
-            return [.reasoning(separated(delta, thought: [position, event["content_index"]?.intValue ?? 0]))]
+            return [.reasoning(thoughts.separate(delta, thought: [position, event["content_index"]?.intValue ?? 0]))]
         case "response.output_item.added":
             phases[position] = event["item"]?["phase"]?.stringValue.map(LLM.Phase.init)
             guard let item = event["item"], item["type"]?.stringValue == "function_call" else { return [] }
@@ -78,11 +72,5 @@ struct ResponsesStream {
         default:
             return []
         }
-    }
-
-    /// Puts a blank line before each new thought, matching ``LLM/Response/reasoning``.
-    private mutating func separated(_ delta: String, thought: [Int]) -> String {
-        defer { currentThought = thought }
-        return currentThought == nil || currentThought == thought ? delta : "\n\n" + delta
     }
 }

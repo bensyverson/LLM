@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Probe live provider behaviour that LLM's request shaping depends on.
 
-Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses ...]
+Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages ...]
 
 --save also writes each successful raw response to Tests/LLMTests/Fixtures/recorded,
 for use as a test fixture. Only response bodies are saved, never headers or keys.
 `streams` records raw Mistral responses, streamed and not.
 `responses` records a two-turn tool loop on OpenAI's Responses API, streamed and not.
+`messages` does the same on Anthropic's Messages API, and checks whether the key order
+of a replayed tool input matters to the thinking blocks that follow it.
 
 Models run in parallel, at most 8 at a time; each model's probes run in order.
 
@@ -63,8 +65,8 @@ def emit(line):
     LOCAL.lines.append(line)
 
 
-def report(label, status, body, summary):
-    if status == 200:
+def report(label, status, body, summary, keep=True):
+    if status == 200 and keep:
         save(label + ".json", json.dumps(body, indent=2, ensure_ascii=False).encode())
     err = body.get("error") if isinstance(body, dict) else None
     if status != 200 and not err:
@@ -314,6 +316,63 @@ def responses(model):
         emit(f"{'responses ' + model + ' ' + turn + ' stream':58} 200  events={kinds}")
 
 
+TRIP_TOOL = [{"name": "plan_trip", "description": "Book a trip leg.", "input_schema": {
+    "type": "object", "required": ["to", "from", "nights"],
+    "properties": {"to": {"type": "string"}, "from": {"type": "string"}, "nights": {"type": "number"}}}}]
+
+
+def messages(model):
+    """Record a two-turn tool loop on Anthropic's Messages API, for the coder's tests."""
+    h = {"x-api-key": KEYS["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    url = "https://api.anthropic.com/v1/messages"
+    msgs = [{"role": "user", "content": HARD}]
+    body = {"model": model, "max_tokens": 6000, "messages": msgs, "tools": ANTH_TOOL, "output_config": {"effort": "high"},
+            "thinking": {"type": "adaptive", "display": "summarized"}}
+    show = lambda b: (f"stop={b['stop_reason']} details={b.get('stop_details')} blocks={[c['type'] for c in b['content']]} usage={b['usage']}")
+
+    def followup(content, output):
+        return [{"role": "assistant", "content": content}, {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": c["id"], "content": output} for c in content if c["type"] == "tool_use"]}]
+
+    st, b = post(url, h, body)
+    report(f"messages {model} turn1", st, b, show)
+    turns = [("turn1", body)]
+    if any(c["type"] == "tool_use" for c in b.get("content", [])):
+        turns.append(("turn2", {**body, "messages": msgs + followup(b["content"], "18C, rain")}))
+        report(f"messages {model} turn2", *post(url, h, turns[1][1]), show)
+    for turn, sent in turns:
+        req = urllib.request.Request(url, json.dumps({**sent, "stream": True}).encode(), h)
+        with urllib.request.urlopen(req, timeout=180) as r:
+            raw = r.read()
+        save(f"messages {model} {turn}_stream.txt", raw)
+        kinds = {}
+        for line in raw.decode().splitlines():
+            if line.startswith("data: {"):
+                d = json.loads(line[6:])
+                kind = d["type"] + ":" + (d.get("delta", {}).get("type") or d.get("content_block", {}).get("type") or "")
+                kinds[kind] = kinds.get(kind, 0) + 1
+        emit(f"{'messages ' + model + ' ' + turn + ' stream':58} 200  {kinds}")
+
+    # Two tool turns, so that a thinking block follows the tool input that gets reordered.
+    trip = {**body, "tools": TRIP_TOOL, "messages": [{"role": "user", "content":
+            "Book Lyon to Rome for 2 nights with plan_trip. When that succeeds, work out which of 391 and 397 is "
+            "prime, and book Rome to Oslo for as many nights as that prime's last digit. One call at a time."}]}
+    for _ in range(2):
+        st, b = post(url, h, trip)
+        report(f"messages {model} trip", st, b, lambda b: show(b)[:150], keep=False)
+        if st != 200 or b["stop_reason"] != "tool_use":
+            break
+        trip["messages"] = trip["messages"] + followup(b["content"], "Booked.")
+    strict = {"block_binding": {"prefix_mismatch_behavior": "error"}}
+    flip = lambda c: {**c, "input": dict(reversed(list(c["input"].items())))} if c.get("type") == "tool_use" else c
+    flipped = [{**m, "content": [flip(c) for c in m["content"]]} if isinstance(m["content"], list) else m for m in trip["messages"]]
+    emit(f"{'':58}      thinking blocks={[[c['type'] for c in m['content']] for m in trip['messages'] if m['role'] == 'assistant']}")
+    beta = {**h, "anthropic-beta": "thinking-binding-controls-2026-08-01"}
+    for name, history in [("as it came", trip["messages"]), ("input keys reversed", flipped)]:
+        report(f"messages {model} strict, {name}", *post(url, beta, {**trip, "messages": history,
+               "thinking": {**body["thinking"], **strict}}), lambda b: show(b)[:150], keep=False)
+
+
 PROBES = {
     "reasoning": (reasoning, ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna",
                               "qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5"]),
@@ -322,6 +381,7 @@ PROBES = {
     "anthropic": (anthropic, ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]),
     "openrouter": (openrouter, ["google/gemini-4-argon", "google/gemini-3.8-flash"]),
     "mistral": (mistral, ["mistral-5-flash", "mistral-5-nano", "devstral-latest", "mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"]),
+    "messages": (messages, ["claude-opus-5-5", "claude-sonnet-5-5"]),
     "responses": (responses, ["gpt-5.5", "gpt-6.3-astra"]),
     "streams": (streams, ["mistral-large-4", "mistral-5-flash"]),
 }

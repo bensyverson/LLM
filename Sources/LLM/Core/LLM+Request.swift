@@ -15,6 +15,12 @@ extension LLM {
             case summarized, omitted
         }
 
+        /// Whether to mark the prompt for caching. Only Anthropic needs to be asked.
+        enum Caching: Friendly {
+            case automatic(ttl: OpenAICompatibleAPI.CacheControl.TTL? = nil)
+            case off
+        }
+
         /// The exact model to use. There is no default.
         var model: OpenAICompatibleAPI.ModelName
         var system: String?
@@ -29,6 +35,7 @@ extension LLM {
         var temperature: Double?
         var topP: Double?
         var stopSequences: [String] = []
+        var caching: Caching = .automatic()
         /// Members added to the body as they are, replacing any the library would send.
         var extraBody: [String: JSONValue] = [:]
 

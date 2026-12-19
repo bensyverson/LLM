@@ -1,0 +1,49 @@
+{
+  "model": "claude-sonnet-5-5",
+  "id": "msg_011CiBMsgZoQ9LL9LU4hwDby",
+  "type": "message",
+  "role": "assistant",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "I'm working out the total from the shares: Ana paid 2/5, Ben paid 3/7 of what remained, and Cy covered the last 4/7 of the remainder, which comes to 12/35 of the total and works out to T = 105. After that I'll call get_weather for Paris.\n\n",
+      "signature": "CAQSuQYKEAgkGAI4AUIIdGhpbmtpbmcSDNCcw8J55b2e2uBHphoMEbmOWTZX0ENEwg4hIjA0IiPMb+60duB/Y3/pRWbngDq1OBmyItSoG4TsVm9hsqpz+ZNKEcgC5enev0YG/rgq1gVailx+UUdlWPhL5JGbOuJ4T9Zbc1kYn9BLnDbZNvQloSBKt3YDZPCYjqq3YzSidx/WR7V0SeeYXb0/MOhALrqALorqLQ7eWBmNm50KaHU04cfVuP3K5EknpS8iAQ/2pBqiAkL06hO8Iahz7X4eR/acr96z3Kwd7XCjqPZpg3gIl/4dRlzNiA3AX3t/wUUaFoVbUPsDk9cSToSaAHkSG/ZwHadCtdbD6fP3sCnKPgX1hUM4WKrj33f8UdXPNIMWz9LpheD8jEsXg+hNy06JNZ3hKcB0FLbU8S7K8G7QZDFTU9R1fzwU0x+ecg3oZQP++9HQhJXofo/qFX1Xp9jscEUD/fvJz3hDg1gxUtSL8Q826pyaPod68Gcr2IcsYfZskGtjmSgQzNqvKDBIMM77qeU7DQ0ni8n1wFuL8EVQnspbQTUibMGvRg/VUnDfUQ510j1BiUSnLIrIg2jRlMTLU5pfXRkUjHWWwm4g+ZfN5Yjmbch3uT/rJwzbrtipyNJbgqMgXii5ZyC3lRjDXcVXF5cmfNlN786e9A+yoM2k27Vx3g6EFvPVvjz4RO3/A9Sx8dj8pvfxIZ+Q71MoSyVpUAgwZAAPSGDCDrOkPyVAtezvTxl1lbX3NHdgbVQbp3XZM0FGmyhln5TbbelDIrUT/xlHqdnZPiwzB70lcrIBkv10XnJl9BVYByCEHa6xoIu/4RqDP2CsNJerF2OUMNtbXE7vytj/i0faJifrQZItuozvsPBxaZ157SuR2zWHsjU2qWCTL3Sou1XyLY2wIzo0mgH13HryqzT/1Kwu377697yOBiTWwVDxIhobmD3MUb7PFXm1SM64L7aUMaowThlHv9Tx3+bgoLT67X1IheOR4TxLs8WuXt1/WzSjnfvhyA1I09V+GmmTEWnVH8qeZIdjWi0Tr0BTxul8uVqw3EMfb7OEFuaeiGa3eaaV7bsGU37FmIFdr+Muq2gYAQ=="
+    },
+    {
+      "type": "text",
+      "text": "Working out the total:\n\n- Ana paid 2/5 of the total T. The remainder is 3/5 T.\n- Ben paid 3/7 of that remainder, which is (3/7)(3/5)T = 9/35 T.\n- Cy paid the rest of the remainder, which is (4/7)(3/5)T = 12/35 T.\n- Cy's share is $36, so 12/35 T = 36. That gives T = 36 × 35/12 = **$105**.\n\nCheck: Ana paid $42. The remainder is $63. Ben paid 3/7 of $63, which is $27. Cy paid $36. And 42 + 27 + 36 = 105.\n\nNext, I'll get the weather for Paris."
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_01Tre2gP4uVvFMjCEd7tYxx4",
+      "name": "get_weather",
+      "input": {
+        "city": "Paris"
+      },
+      "caller": {
+        "type": "direct"
+      }
+    }
+  ],
+  "container": null,
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {
+    "input_tokens": 443,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 0
+    },
+    "output_tokens": 381,
+    "output_tokens_details": {
+      "thinking_tokens": 98
+    },
+    "service_tier": "standard",
+    "inference_geo": "global",
+    "speed": "standard"
+  },
+  "diagnostics": null
+}

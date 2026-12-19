@@ -71,14 +71,14 @@ struct ResponsesLiveTests {
         var request = LLM.Request(model: "gpt-6.3-astra", user: "Say what you'll do, then check the weather in Paris with the tool.")
         request.tools = conversation(nil).configuration.tools ?? []
         request.effort = .medium
-        let first = try await llm.sendResponses(request)
+        let first = try await llm.send(request, through: ResponsesCoder.self)
         request.messages.append(LLM.Message(
             role: .assistant,
             // Sends a phase even if the model made no remark this time.
             content: [.text("One moment.", phase: .commentary)] + first.message.content,
         ))
         request.messages.append(.toolResults(first.toolCalls.map { LLM.ToolResult(id: $0.id, content: [.text("18C, rain")]) }))
-        let second = try await llm.sendResponses(request)
+        let second = try await llm.send(request, through: ResponsesCoder.self)
         #expect(second.finalAnswer?.contains("18") == true)
     }
 }

@@ -7,10 +7,11 @@
 
 import Foundation
 
-enum ResponsesCoder {
+enum ResponsesCoder: WireCoder {
+    typealias Stream = ResponsesStream
+
     static let path = "v1/responses"
 
-    /// The exact bytes to post.
     static func body(for request: LLM.Request, streaming: Bool) throws -> Data {
         guard request.stopSequences.isEmpty else {
             throw LLM.APIError(kind: .unsupported, message: "OpenAI's Responses API doesn't accept stop sequences.")

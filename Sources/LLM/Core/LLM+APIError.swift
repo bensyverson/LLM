@@ -38,7 +38,7 @@ extension LLM.APIError {
         let reported = LLM.OpenAICompatibleAPI.ProviderErrorBody.find(in: body)
         let text = String(decoding: body, as: UTF8.self)
         self.init(
-            kind: Kind(status: reply.status, code: reported?.code),
+            kind: Kind(status: reply.status, code: reported?.code, message: reported?.message),
             message: reported?.message ?? (text.isEmpty ? "HTTP \(reply.status)" : String(text.prefix(500))),
             status: reply.status,
             providerCode: reported?.code,
@@ -60,7 +60,12 @@ extension LLM.APIError {
 }
 
 private extension LLM.APIError.Kind {
-    init(status: Int, code: String?) {
+    init(status: Int, code: String?, message: String?) {
+        // Anthropic has no code for this.
+        if status == 400, message?.hasPrefix("prompt is too long") == true {
+            self = .contextLength
+            return
+        }
         // A code says more than the status when both are known, as with a 400 for length.
         if let known = Self(code: code), status == 400 {
             self = known
@@ -82,8 +87,10 @@ private extension LLM.APIError.Kind {
         case "context_length_exceeded": self = .contextLength
         case "rate_limit_exceeded", "rate_limit_error": self = .rateLimited
         case "overloaded_error", "server_is_overloaded": self = .overloaded
-        case "server_error", "api_error": self = .server
-        case "invalid_request_error", "invalid_prompt": self = .invalidRequest
+        case "server_error", "api_error", "timeout_error": self = .server
+        case "invalid_request_error", "invalid_prompt", "request_too_large": self = .invalidRequest
+        case "authentication_error", "permission_error": self = .unauthorized
+        case "not_found_error": self = .notFound
         default: return nil
         }
     }

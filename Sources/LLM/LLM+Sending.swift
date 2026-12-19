@@ -1,8 +1,8 @@
 //
-//  LLM+Responses.swift
+//  LLM+Sending.swift
 //  LLM
 //
-//  Sends neutral requests to OpenAI's Responses API.
+//  Sends neutral requests through any API format.
 //
 
 import Foundation
@@ -15,18 +15,22 @@ extension LLM {
     ///
     /// - Throws: ``APIError`` if the provider refuses or fails the request. Network failures
     ///   are passed on as they are.
-    func sendResponses(_ request: Request) async throws -> Response {
-        let (reply, data) = try await transport.data(for: responsesRequest(request, streaming: false))
+    func send<Coder: WireCoder>(_ request: Request, through _: Coder.Type) async throws -> Response {
+        let (reply, data) = try await transport.data(for: urlRequest(request, through: Coder.self, streaming: false))
         await adaptRateLimits(to: reply)
         guard reply.isSuccess else {
             throw APIError(reply: reply, body: data)
         }
-        return try ResponsesCoder.response(from: data, reply: reply)
+        return try Coder.response(from: data, reply: reply)
     }
 
     /// Sends a request, passing on each delta as it arrives, and returns the complete reply.
-    func streamResponses(_ request: Request, onEvent: (Event) -> Void) async throws -> Response {
-        let (reply, lines) = try await transport.lines(for: responsesRequest(request, streaming: true))
+    func stream<Coder: WireCoder>(
+        _ request: Request,
+        through _: Coder.Type,
+        onEvent: (Event) -> Void,
+    ) async throws -> Response {
+        let (reply, lines) = try await transport.lines(for: urlRequest(request, through: Coder.self, streaming: true))
         await adaptRateLimits(to: reply)
         guard reply.isSuccess else {
             var body: [String] = []
@@ -36,7 +40,7 @@ extension LLM {
             throw APIError(reply: reply, body: Data(body.joined(separator: "\n").utf8))
         }
 
-        var stream = ResponsesStream(reply: reply)
+        var stream = Coder.Stream(reply: reply)
         for try await event in OpenAICompatibleAPI.SSEParser(lines: lines) {
             for delta in try stream.receive(event.data) {
                 onEvent(delta)
@@ -52,10 +56,10 @@ extension LLM {
         )
     }
 
-    private func responsesRequest(_ request: Request, streaming: Bool) throws -> URLRequest {
+    private func urlRequest(_ request: Request, through coder: (some WireCoder).Type, streaming: Bool) throws -> URLRequest {
         try providerApi.urlRequest(
-            path: ResponsesCoder.path,
-            body: ResponsesCoder.body(for: request, streaming: streaming),
+            path: coder.path,
+            body: coder.body(for: request, streaming: streaming),
             timeout: timeout,
         )
     }

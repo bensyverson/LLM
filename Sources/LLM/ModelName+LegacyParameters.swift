@@ -24,6 +24,12 @@ extension LLM.OpenAICompatibleAPI.ModelName {
         ])
     }
 
+    /// Whether this is an adaptive Claude model that doesn't think unless a request says to.
+    /// Later ones think by default.
+    var thinksOnlyWhenAsked: Bool {
+        matchesClaude(["claude-opus-4-6", "claude-sonnet-4-6", "claude-opus-4-7", "claude-opus-4-8"])
+    }
+
     /// Whether this is a Claude model that still accepts `temperature` and `top_p`.
     var isLegacySamplingClaude: Bool {
         isLegacyBudgetClaude || matchesClaude(["claude-opus-4-6", "claude-sonnet-4-6"])

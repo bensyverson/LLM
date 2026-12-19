@@ -1,6 +1,6 @@
 # LLM modernization plan
 
-Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 2 are done and accepted (2026-12-19). Next: Phase 3.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
+Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 3 are done and accepted (2026-12-19). Next: Phase 4, approved; start with section 16.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
 
 ## 1. Verdict on the hypothesis
 
@@ -431,12 +431,17 @@ Found while implementing Phase 2:
 - The Linux half of `NetworkTransport` has not been compiled: no Linux toolchain was available.
 - Live check: `LLM_LIVE_TESTS=1 OPENAI_API_KEY=... swift test --filter Live`. Passed on `.flagship`, gpt-6.3-astra and gpt-6-luna, two turns each, whole and streamed.
 
-### Critical Files for Implementation
-- Sources/LLM/LLM+Conversation.swift
-- Sources/LLM/LLM+Streaming.swift
-- Sources/LLM/OpenAI+StreamingTypes.swift
-- Sources/LLM/OpenAI+ChatCompletion.swift
-- Sources/LLM/LLM+API.swift
+Found while implementing Phase 3:
+
+- The Messages coder is internal and nothing uses it yet; the old API still has its own Anthropic path. Both coders share one `send` and `stream` in `LLM+Sending.swift`.
+- **Thinking on by default:** asking for a readable summary also turns thinking on. Claude 4.6 to 4.8 don't think unless asked, so they are asked only when the caller sets an effort (a frozen list, `thinksOnlyWhenAsked`).
+- `Effort.none` sends `thinking: disabled`. Opus and Sonnet 5.5 refuse that with a 400 (observed); Sonnet's own off switch, `between_tools`, goes through `extraBody`.
+- Claude 4.5 and older get no thinking unless `extraBody` carries a `thinking` budget.
+- Sorting the keys of a replayed tool input is safe. Anthropic's guidance says key order isn't compared, and strict checking accepted reversed keys on Sonnet 5.5 after a thinking block (one run).
+- `max_tokens` is required: the caller's value, else the model's documented maximum, else 64,000 for current Claude models (owner agreed) and 16,384 for older or unknown ones.
+- `Request.caching` marks the system prompt and lets Anthropic place the moving breakpoint.
+- Not kept on replay: a text block's `citations` and a tool call's `caller`. Both need features the library doesn't offer.
+- Live check: `LLM_LIVE_TESTS=1 ANTHROPIC_API_KEY=... swift test --filter LiveTests`. Passed on Opus 5.5 and Sonnet 5.5, two turns each with thinking replayed, whole and streamed. Images, PDFs and refusals are tested offline only.
 
 ## 15. Handoff notes
 
@@ -461,3 +466,58 @@ Mistral stream deltas, observed on `mistral-large-latest` and `mistral-5-flash`:
 The first line is verbatim. The other two show the shapes: the visible answer starts in array parts and can switch to plain strings partway through, and both must be joined in order.
 
 To reproduce the bug through the library, stream "What is 17*23?" with `.mistral` and `modelType: .flagship`: no text arrives and there is no error. `streamChat` is actor-isolated, so call it with `await`.
+
+## 16. Starting Phase 4
+
+Phase 4 adds the Chat Completions coder, `.openRouter`, Mistral and local servers, then makes the new API public with a DocC guide. The owner approved it, small paid OpenRouter and Mistral calls included, on 2026-12-19. Nothing of it has been started. Work is on the local branch `llm-modernization`, which has not been pushed; the owner normally works on `main`.
+
+### What exists
+
+Everything in the new core is internal. Paths are under `S/`.
+
+| Where | What |
+|---|---|
+| `Core/` | `Request`, `Message`, `Block` (hand-written Codable in its own file), `Response`, `Event`, `Usage`, `Effort`, `StopReason`, `Phase`, `APIError`, `[Message].droppingReasoning()` |
+| `Wires/WireCoder.swift` | The two protocols a format implements, `WireCoder` and `ReplyStream`, and `ThoughtSeparator` |
+| `Wires/Responses*`, `Wires/Messages*` | The two finished formats: body, `+Reply`, `Stream`. Copy the Messages files' structure |
+| `LLM+Sending.swift` | `send(_:through:)` and `stream(_:through:onEvent:)`, shared by every format |
+| `Transport/` | The network seam. Tests use `FakeTransport` in `T/Responses/` with `recording(_:)` and `parsed(_:)` |
+| `LLM+ResponsesReroute.swift` | The old API's one use of the new core |
+
+### Work, in order
+
+1. Record fixtures with a new probe in `scripts/probe-providers.py` (copy `messages`): a two-turn tool loop, whole and streamed, for Gemini 4 through OpenRouter, Mistral 5 and the local Qwen. `recorded/mistral-*` has single turns already.
+2. Write the failing tests, then `ChatCompletionsCoder`. Rows for phase 4 in section 11 and "Reasoning: what callers can see" in section 4 list what it must do. Observed shapes are in section 15 and the findings file.
+3. Add `Provider.openRouter(apiKey:)` and its `SimpleProvider` mirror. Operator has no switch over `Provider` that this breaks (searched).
+4. Add `Request.wire` and choose the format per section 6. Audio stays for Phase 7.
+5. Add the public `send(_:)` and `stream(_:)`. They still need what the internal ones leave out:
+   - waiting on `chatRateLimiter` before sending, as the old methods do;
+   - turning `URLError` and other raw network errors into `APIError(.transport)`, and cancellation into `CancellationError`;
+   - yielding `.completed`, and cancelling the request when the stream is dropped.
+6. Make the types public with full DocC comments, add `ModelName: ExpressibleByStringLiteral`, write the guide and link it from `LLM.md` and the README.
+7. Run the Operator check: new public names under `LLM` must not collide with its aliases (`O/TypeAliases.swift`).
+
+### Questions to put to the owner
+
+- **Long replies without streaming.** `timeout` defaults to 120 seconds without data, and a non-streaming reply sends nothing until it is done. With high effort and the 64,000 limit, `send` could time out on a healthy request (reasoned, not observed). Suggestion: have the public `send` stream underneath and collect, which the tests already show gives the same response.
+- **What to do without the local server.** It did not answer on port 8080 on 2026-12-19. The Qwen checks need it running.
+
+### Checks
+
+Run independent ones side by side; build first so they don't compete.
+
+```sh
+swift build --build-tests
+swift test --skip-build --quiet
+scripts/check-operator.sh
+swiftformat . --lint          # 15 files fail, and did before this work; none may be new
+LLM_LIVE_TESTS=1 swift test --filter LiveTests   # paid; needs the keys from .env exported
+```
+
+Lint and tests are described as pre-commit hooks in `AGENTS.md`, but no hook is installed in this clone.
+
+### Still open from earlier phases
+
+- Nothing for Linux has been compiled, including the streaming half of `NetworkTransport`. Do this before pushing.
+- Images, PDFs and refusals on Responses and Messages are tested offline only.
+- The 15 files that fail lint need a formatting-only commit of their own.

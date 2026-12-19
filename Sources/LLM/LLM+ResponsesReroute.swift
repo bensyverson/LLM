@@ -22,7 +22,7 @@ extension LLM {
         inference: InferenceType,
     ) async throws -> (response: OpenAICompatibleAPI.ChatCompletionResponse, warnings: [String]) {
         do {
-            let response = try await sendResponses(Request(request, inference: inference))
+            let response = try await send(Request(request, inference: inference), through: ResponsesCoder.self)
             // Chat Completions sends empty text, not none, when the model runs out of tokens while reasoning.
             let isEmptyAnswer = response.toolCalls.isEmpty && response.stopReason != .refusal
             let text = response.text ?? (isEmptyAnswer ? "" : nil)
@@ -39,7 +39,7 @@ extension LLM {
         continuation: AsyncThrowingStream<StreamEvent, Error>.Continuation,
     ) async throws -> (response: OpenAICompatibleAPI.ChatCompletionResponse, warnings: [String]) {
         do {
-            let response = try await streamResponses(Request(request, inference: inference)) { event in
+            let response = try await stream(Request(request, inference: inference), through: ResponsesCoder.self) { event in
                 switch event {
                 case let .text(delta, _): continuation.yield(.textDelta(delta))
                 case let .reasoning(delta): continuation.yield(.thinkingDelta(delta))
