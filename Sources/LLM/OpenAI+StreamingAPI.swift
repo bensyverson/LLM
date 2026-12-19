@@ -14,6 +14,10 @@ import Foundation
     public extension LLM.OpenAICompatibleAPI {
         /// Initiates a streaming chat completion request.
         ///
+        /// The returned parser reads lines through Foundation, which drops the blank lines
+        /// between events, so events without an `event:` field arrive together when the stream
+        /// ends. ``LLM/LLM/streamChat(conversation:)`` delivers them as they arrive.
+        ///
         /// - Parameter body: JSON-encoded request body (must have `stream: true`).
         /// - Returns: A tuple of the SSE parser for consuming streamed events,
         ///   the HTTP response (for header inspection), and the URL session.
@@ -22,26 +26,16 @@ import Foundation
         func streamingChatCompletion(
             with body: Data,
         ) async throws -> (SSEParser<AsyncLineSequence<URLSession.AsyncBytes>>, HTTPURLResponse, URLSession) {
-            let url = baseURL.appending(path: chatEndpoint)
+            let (bytes, httpResponse) = try await openStream(with: body, timeout: nil)
+            return (SSEParser(bytes: bytes), httpResponse, URLSession.shared)
+        }
+    }
 
-            var request = URLRequest(url: url)
-            request.httpMethod = "POST"
-            request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-            for (header, headerValue) in headers ?? [:] {
-                request.addValue(headerValue, forHTTPHeaderField: header)
-            }
-            switch authenticationMethod {
-            case let .bearer(apiKey):
-                request.addValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-            case let .xApiKey(apiKey):
-                request.addValue(apiKey, forHTTPHeaderField: "x-api-key")
-            default:
-                break
-            }
-            request.httpBody = body
-
-            let session = URLSession.shared
-            let (bytes, response) = try await session.bytes(for: request)
+    extension LLM.OpenAICompatibleAPI {
+        /// Sends a streaming request and returns its raw bytes once the response begins.
+        func openStream(with body: Data, timeout: TimeInterval?) async throws -> (URLSession.AsyncBytes, HTTPURLResponse) {
+            let request = urlRequest(path: chatEndpoint, body: body, timeout: timeout)
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
 
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw OpenAIError.badResponse(response)
@@ -59,8 +53,7 @@ import Foundation
                 throw OpenAIError.badResponseCode(httpResponse.statusCode)
             }
 
-            let parser = SSEParser(bytes: bytes)
-            return (parser, httpResponse, session)
+            return (bytes, httpResponse)
         }
     }
 #endif

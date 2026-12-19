@@ -31,7 +31,7 @@ public extension LLM {
             dimensions: dimensions,
         )
         let json = try requestEncoder.encode(request)
-        return try await api.embedding(for: json)
+        return try await api.embedding(for: json, timeout: timeout)
     }
 
     /// Sends a one-shot chat completion and returns the full response.
@@ -45,7 +45,7 @@ public extension LLM {
 
         let request = configuration.request(for: provider)
         let jsonData = try requestEncoder.encode(request)
-        let (response, httpResponse) = try await api.chatCompletion(with: jsonData)
+        let (response, httpResponse) = try await api.chatCompletion(with: jsonData, timeout: timeout)
 
         // Adapt rate limits from response headers
         if let info = RateLimitInfo.parse(from: httpResponse, provider: provider) {
@@ -66,7 +66,7 @@ public extension LLM {
     func chat(configuration: ChatConfiguration) async throws -> String {
         let response: OpenAICompatibleAPI.ChatCompletionResponse = try await chat(configuration: configuration)
 
-        guard let content = response.content?.first(where: { $0.type == .text })?.text ?? response.choices?.first?.message.textContent else {
+        guard let content = response.joinedText else {
             throw LLMError.parseResponse(response)
         }
         return content
@@ -106,7 +106,7 @@ public extension LLM {
 
         let request = effectiveConversation.request(for: provider)
         let jsonData = try requestEncoder.encode(request)
-        let (response, httpResponse) = try await api.chatCompletion(with: jsonData)
+        let (response, httpResponse) = try await api.chatCompletion(with: jsonData, timeout: timeout)
 
         // Adapt rate limits from response headers
         if let info = RateLimitInfo.parse(from: httpResponse, provider: provider) {
@@ -117,12 +117,10 @@ public extension LLM {
         }
 
         // Extract text content (may be nil if response is tool-calls-only)
-        let text = response.content?.first(where: { $0.type == .text })?.text
-            ?? response.choices?.first?.message.textContent
+        let text = response.joinedText
 
         // Extract thinking content from Anthropic extended thinking blocks or OpenAI reasoning_content
-        let thinking = response.content?.first(where: { $0.type == .thinking })?.thinking
-            ?? response.choices?.first?.message.reasoning_content
+        let thinking = response.joinedThinking
 
         // Extract tool calls from OpenAI format (choices) or Anthropic format (content)
         let toolCalls: [OpenAICompatibleAPI.ToolCall] = Self.extractToolCalls(from: response)

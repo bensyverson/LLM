@@ -67,12 +67,8 @@ public actor LLM {
         return encoder
     }()
 
-    private let session: URLSession = {
-        let configuration = URLSessionConfiguration.default
-        configuration.timeoutIntervalForRequest = 120
-        configuration.timeoutIntervalForResource = 120
-        return URLSession(configuration: configuration)
-    }()
+    /// How long a request may go without receiving data before it fails, in seconds.
+    let timeout: TimeInterval
 
     /// Creates an LLM instance configured for the given provider.
     ///
@@ -80,7 +76,8 @@ public actor LLM {
     ///   - provider: The LLM service provider to use.
     ///   - chatLimiter: Optional custom rate limiter for chat requests. If `nil`, uses the provider's default.
     ///   - embeddingLimiter: Optional custom rate limiter for embedding requests. If `nil`, uses the provider's default.
-    ///   - timeout: Request timeout in seconds.
+    ///   - timeout: How long a request may go without receiving any data before it fails, in seconds.
+    ///     On Linux, streaming requests always get at least 300 seconds in total.
     public init(
         provider: LLM.Provider = .lmStudio,
         chatLimiter: LLM.RateLimiter? = nil,
@@ -90,8 +87,7 @@ public actor LLM {
         self.provider = provider
         chatRateLimiter = chatLimiter ?? provider.chatLimiter
         embeddingRateLimiter = embeddingLimiter ?? provider.embeddingLimiter
-        session.configuration.timeoutIntervalForRequest = timeout
-        session.configuration.timeoutIntervalForResource = timeout
+        self.timeout = timeout
         #if canImport(CoreGraphics) && canImport(ImageIO)
             imageResizer = Self.coreGraphicsResizer
         #endif

@@ -44,6 +44,10 @@ extension LLM.OpenAICompatibleAPI {
         let model: String?
         let choices: [Choice]?
         let usage: UsageChunk?
+        /// An error the provider reported partway through the stream.
+        let error: ProviderErrorBody?
+        /// Descriptions of anything in this chunk that couldn't be read.
+        let issues: [String]
 
         struct Choice: Decodable {
             let index: Int
@@ -53,18 +57,55 @@ extension LLM.OpenAICompatibleAPI {
 
         struct Delta: Decodable {
             let role: String?
-            let content: String?
+            /// The content in order, from either a plain string or an array of parts.
+            let parts: [StreamedPart]
             /// Reasoning/thinking content. OpenRouter exposes this as either
             /// `reasoning_content` (DeepSeek-R1, some Qwen) or `reasoning`
             /// (Kimi K2.5). We map both and coalesce at the call site.
             let reasoning_content: String?
             let reasoning: String?
             let tool_calls: [ToolCallChunk]?
+            /// Descriptions of anything in this delta that couldn't be read.
+            let issues: [String]
+
+            /// The visible text, or `nil` if this delta carries none.
+            var content: String? {
+                let texts = parts.compactMap { part in
+                    if case let .text(text) = part {
+                        text
+                    } else {
+                        nil
+                    }
+                }
+                return texts.isEmpty ? nil : texts.joined()
+            }
 
             /// The thinking text from whichever field the provider uses.
             var thinking: String? {
+                var texts = parts.compactMap { part in
+                    if case let .thinking(text) = part {
+                        text
+                    } else {
+                        nil
+                    }
+                }
+                if let separate = separateThinking {
+                    texts.append(separate)
+                }
+                return texts.isEmpty ? nil : texts.joined()
+            }
+
+            /// Thinking sent in a field of its own rather than within the content.
+            var separateThinking: String? {
                 reasoning_content ?? reasoning
             }
+        }
+
+        enum StreamedPart {
+            case text(String)
+            case thinking(String)
+            /// A part type this version doesn't know, by name.
+            case unrecognized(String)
         }
 
         struct ToolCallChunk: Decodable {
@@ -105,6 +146,9 @@ extension LLM.OpenAICompatibleAPI {
 
         /// message_delta (usage)
         let usage: AnthropicUsage?
+
+        /// error
+        let error: JSONValue?
 
         struct AnthropicMessage: Decodable {
             let id: String?

@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Probe live provider behaviour that LLM's request shaping depends on.
+
+Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams ...]
+
+--save also writes each successful raw response to Tests/LLMTests/Fixtures/recorded,
+for use as a test fixture. Only response bodies are saved, never headers or keys.
+`streams` records raw Mistral responses, streamed and not.
+
+Models run in parallel, at most 8 at a time; each model's probes run in order.
+
+Reads keys from .env in the repository root. Sends small PAID requests and
+prints one line per probe; keys are never printed. Standard library only.
+"""
+import json, pathlib, re, sys, threading, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+KEYS = {}
+for line in (ROOT / ".env").read_text().splitlines():
+    m = re.match(r"\s*(?:export\s+)?(\w+)=(.*)$", line)
+    if m:
+        KEYS[m[1]] = m[2].strip().strip("'\"")
+
+SCHEMA = {"type": "object", "properties": {"city": {"type": "string"}},
+          "required": ["city"], "additionalProperties": False}
+DESC = "Look up the current weather in a city."
+ASK = "What is 17*23? Then use get_weather to check the weather in Paris."
+CHAT_TOOL = [{"type": "function", "function": {"name": "get_weather", "description": DESC, "parameters": SCHEMA}}]
+RESP_TOOL = [{"type": "function", "name": "get_weather", "description": DESC, "parameters": SCHEMA}]
+ANTH_TOOL = [{"name": "get_weather", "description": DESC, "input_schema": SCHEMA}]
+
+
+def post(url, headers, body):
+    req = urllib.request.Request(url, json.dumps(body).encode(), {"content-type": "application/json", **headers})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            return r.status, json.load(r)
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode(errors="replace")
+        try:
+            return e.code, json.loads(raw)
+        except ValueError:
+            return e.code, {"error": {"message": raw[:300]}}
+    except Exception as e:  # network failure or timeout
+        return 0, {"error": {"message": repr(e)}}
+
+
+LOCAL = threading.local()
+SAVE = False
+RECORDED = ROOT / "Tests/LLMTests/Fixtures/recorded"
+
+
+def save(name, raw):
+    """Keep a raw response body as a test fixture, when --save is given."""
+    if SAVE:
+        RECORDED.mkdir(parents=True, exist_ok=True)
+        (RECORDED / re.sub(r"[^A-Za-z0-9._-]+", "_", name)).write_bytes(raw)
+
+
+def emit(line):
+    LOCAL.lines.append(line)
+
+
+def report(label, status, body, summary):
+    if status == 200:
+        save(label + ".json", json.dumps(body, indent=2, ensure_ascii=False).encode())
+    err = body.get("error") if isinstance(body, dict) else None
+    if status != 200 and not err:
+        err = json.dumps(body)  # e.g. Mistral's errors have no "error" member
+    if status != 200 or err:
+        text = err.get("message") if isinstance(err, dict) else err
+        emit(f"{label:58} {status}  {str(text)[:230]}")
+    else:
+        emit(f"{label:58} {status}  {summary(body)}")
+
+
+def chat_summary(b):
+    c = b["choices"][0]
+    m = c["message"]
+    return (f"finish={c.get('finish_reason')} text={bool(m.get('content'))} tools={len(m.get('tool_calls') or [])} "
+            f"audio={bool(m.get('audio'))} usage={b['usage'].get('completion_tokens')} model={b.get('model')}")
+
+
+def openai(model):
+    h = {"authorization": "Bearer " + KEYS["OPENAI_API_KEY"]}
+    base = "https://api.openai.com/v1/"
+    msgs = [{"role": "user", "content": ASK}]
+    for effort in [None, "none", "low"]:
+        body = {"model": model, "messages": msgs, "tools": CHAT_TOOL, "max_completion_tokens": 1500}
+        if effort:
+            body["reasoning_effort"] = effort
+        report(f"chat+tools {model} effort={effort}", *post(base + "chat/completions", h, body), chat_summary)
+    for effort in ["none", "low", "max"]:
+        body = {"model": model, "input": ASK, "tools": RESP_TOOL, "max_output_tokens": 1500, "store": False,
+                "include": ["reasoning.encrypted_content"], "reasoning": {"effort": effort}}
+        report(f"responses+tools {model} effort={effort}", *post(base + "responses", h, body),
+               lambda b: f"status={b['status']} items={[o['type'] for o in b['output']]} "
+                         f"reasoning={b['usage']['output_tokens_details']['reasoning_tokens']}")
+    report(f"chat temperature=0.5 {model}", *post(base + "chat/completions", h, {
+        "model": model, "messages": [{"role": "user", "content": "Say hi"}], "temperature": 0.5,
+        "max_completion_tokens": 300}), chat_summary)
+
+
+def audio(_):
+    h = {"authorization": "Bearer " + KEYS["OPENAI_API_KEY"]}
+    base = "https://api.openai.com/v1/"
+    # Audio out, then feed that audio back in.
+    st, b = post(base + "chat/completions", h, {
+        "model": "gpt-audio-1.5", "modalities": ["text", "audio"], "audio": {"voice": "alloy", "format": "wav"},
+        "messages": [{"role": "user", "content": "Read this sentence aloud exactly: The code word is marmalade."}]})
+    report("audio out gpt-audio-1.5", st, b, chat_summary)
+    if st == 200:
+        clip = b["choices"][0]["message"]["audio"]["data"]
+        # The model sometimes refuses to read the line, which would make the audio-in rows meaningless.
+        emit(f"{'':58}      said={b['choices'][0]['message']['audio'].get('transcript')!r}")
+        part = {"type": "input_audio", "input_audio": {"data": clip, "format": "wav"}}
+        content = [part, {"type": "text", "text": "What is the code word in this recording? One word."}]
+        for name, url, hh, model in [
+            ("openai", base, h, "gpt-audio-1.5"),
+            ("openrouter", "https://openrouter.ai/api/v1/",
+             {"authorization": "Bearer " + KEYS["OPENROUTER_API_KEY"]}, "google/gemini-3.8-flash")]:
+            report(f"audio in {name} {model}", *post(url + "chat/completions", hh, {
+                "model": model, "messages": [{"role": "user", "content": content}]}),
+                lambda b: repr(b["choices"][0]["message"]["content"])[:80])
+
+
+def anthropic(model):
+    h = {"x-api-key": KEYS["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"}
+    url = "https://api.anthropic.com/v1/messages"
+    show = lambda b: (f"stop={b['stop_reason']} blocks={[c['type'] for c in b['content']]} "
+                      f"signed={[bool(c.get('signature')) for c in b['content'] if c['type'] == 'thinking']}")
+    msgs = [{"role": "user", "content": ASK}]
+    base = {"model": model, "max_tokens": 3000, "messages": msgs, "tools": ANTH_TOOL}
+    for name, extra in [("budget_tokens", {"thinking": {"type": "enabled", "budget_tokens": 1024}}),
+                        ("disabled", {"thinking": {"type": "disabled"}}),
+                        ("between_tools", {"thinking": {"type": "between_tools"}}),
+                        ("tool_choice=any", {"tool_choice": {"type": "any"}}),
+                        ("temperature=0.5", {"temperature": 0.5})]:
+        report(f"{model} {name}", *post(url, h, {**base, **extra}), show)
+    st, b = post(url, h, {**base, "thinking": {"type": "adaptive"}, "output_config": {"effort": "high"}})
+    report(f"{model} adaptive turn 1", st, b, show)
+    calls = [c for c in b.get("content", []) if c["type"] == "tool_use"]
+    if not calls:
+        return
+    results = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": c["id"], "content": "18C, rain"} for c in calls]}
+    full = b["content"]
+    stripped = [c for c in full if c["type"] != "thinking"]
+    for name, content in [("turn 2, thinking kept", full), ("turn 2, thinking DROPPED (today)", stripped)]:
+        report(f"{model} {name}", *post(url, h, {**base, "thinking": {"type": "adaptive"}, "output_config": {"effort": "high"},
+               "messages": msgs + [{"role": "assistant", "content": content}, results]}), show)
+
+
+def openrouter(model):
+    h = {"authorization": "Bearer " + KEYS["OPENROUTER_API_KEY"]}
+    url = "https://openrouter.ai/api/v1/chat/completions"
+    msgs = [{"role": "user", "content": ASK}]
+    body = {"model": model, "messages": msgs, "tools": CHAT_TOOL, "reasoning": {"effort": "low"}, "max_tokens": 2000}
+    st, b = post(url, h, body)
+    report(f"{model} turn 1", st, b, chat_summary)
+    if st != 200 or b.get("error"):
+        return
+    m = b["choices"][0]["message"]
+    emit(f"{'':58}      reasoning_details={[d.get('type') for d in m.get('reasoning_details') or []]}")
+    tools = [{"role": "tool", "tool_call_id": c["id"], "content": "18C, rain"} for c in m.get("tool_calls") or []]
+    kept = {k: m[k] for k in ("role", "content", "tool_calls", "reasoning_details") if m.get(k) is not None}
+    dropped = {k: v for k, v in kept.items() if k != "reasoning_details"}
+    for name, a in [("details kept", kept), ("details DROPPED (today)", dropped)]:
+        report(f"{model} turn 2, {name}", *post(url, h, {**body, "messages": msgs + [a] + tools}), chat_summary)
+
+
+def mistral(model):
+    h = {"authorization": "Bearer " + KEYS["MISTRAL_API_KEY"]}
+    url = "https://api.mistral.ai/v1/chat/completions"
+
+    def show(b):
+        c = b["choices"][0]
+        content = c["message"].get("content")
+        shape = [p.get("type") for p in content] if isinstance(content, list) else type(content).__name__
+        return f"finish={c['finish_reason']} content={shape} tools={len(c['message'].get('tool_calls') or [])} usage={b['usage'].get('completion_tokens')}"
+
+    req = urllib.request.Request(f"https://api.mistral.ai/v1/models/{model}", headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            info = json.load(r)
+        emit(f"catalog {model:50} name={info.get('name')} efforts={info.get('reasoning_efforts')} ctx={info.get('max_context_length')}")
+    except urllib.error.HTTPError as e:
+        emit(f"catalog {model:50} {e.code}")
+    msgs = [{"role": "user", "content": ASK}]
+    base = {"model": model, "messages": msgs, "tools": CHAT_TOOL, "max_tokens": 2000}
+    first = None
+    for effort in [None, "none", "low", "medium", "high", "max"]:
+        st, b = post(url, h, {**base, **({"reasoning_effort": effort} if effort else {})})
+        report(f"{model} effort={effort}", st, b, show)
+        if st == 200 and effort == "high":
+            first = b["choices"][0]["message"]
+    report(f"{model} tool_choice=any", *post(url, h, {**base, "tool_choice": "any"}), show)
+    report(f"{model} temperature=0.5", *post(url, h, {**base, "temperature": 0.5}), show)
+    if not first or not first.get("tool_calls"):
+        return
+    results = [{"role": "tool", "tool_call_id": c["id"], "name": "get_weather", "content": "18C, rain"} for c in first["tool_calls"]]
+    content = first.get("content")
+    text = "".join(p.get("text", "") for p in content) if isinstance(content, list) else content
+    for name, kept in [("thinking kept", content), ("thinking DROPPED", text or "")]:
+        assistant = {"role": "assistant", "content": kept, "tool_calls": first["tool_calls"]}
+        report(f"{model} turn 2, {name}", *post(url, h, {**base, "reasoning_effort": "high", "messages": msgs + [assistant] + results}), show)
+
+
+HARD = ("Three friends split a bill: Ana paid 2/5, Ben paid 3/7 of the remainder, and Cy paid the last $36. "
+        "Work out the total carefully, then call get_weather for Paris.")
+
+
+def trace(label, status, body, pick):
+    """Report how much readable reasoning came back, and how much opaque replay data."""
+    def summary(b):
+        text, opaque = pick(b)
+        return f"readable={len(text or '')} chars, opaque={opaque} chars  {(text or '')[:90]!r}"
+    report(label, status, body, summary)
+
+
+def reasoning(model):
+    """What reasoning text is visible, by default and on request, and does it replay?"""
+    if model.startswith("claude"):
+        h = {"x-api-key": KEYS["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"}
+        url = "https://api.anthropic.com/v1/messages"
+        pick = lambda b: ("".join(c.get("thinking", "") for c in b["content"] if c["type"] == "thinking"),
+                          sum(len(c.get("signature", "")) for c in b["content"] if c["type"] == "thinking"))
+        msgs = [{"role": "user", "content": HARD}]
+        for display in [None, "summarized"]:
+            body = {"model": model, "max_tokens": 6000, "messages": msgs, "tools": ANTH_TOOL, "output_config": {"effort": "high"},
+                    "thinking": {"type": "adaptive", **({"display": display} if display else {})}}
+            st, b = post(url, h, body)
+            trace(f"{model} display={display}", st, b, pick)
+        calls = [c for c in b.get("content", []) if c["type"] == "tool_use"]
+        if calls:
+            results = [{"type": "tool_result", "tool_use_id": c["id"], "content": "18C, rain"} for c in calls]
+            for name, blocks in [("kept", b["content"]), ("reasoning text edited", [
+                    {**c, "thinking": "edited"} if c["type"] == "thinking" else c for c in b["content"]])]:
+                st2, b2 = post(url, h, {**body, "messages": msgs + [{"role": "assistant", "content": blocks}, {"role": "user", "content": results}]})
+                trace(f"{model} turn 2, {name}", st2, b2, pick)
+    elif model.startswith("gpt"):
+        h = {"authorization": "Bearer " + KEYS["OPENAI_API_KEY"]}
+        pick = lambda b: ("".join(p["text"] for o in b["output"] if o["type"] == "reasoning" for p in o["summary"]),
+                          sum(len(o.get("encrypted_content") or "") for o in b["output"] if o["type"] == "reasoning"))
+        items = [{"role": "user", "content": HARD}]
+        for want in [None, "auto"]:
+            body = {"model": model, "input": items, "tools": RESP_TOOL, "max_output_tokens": 6000, "store": False,
+                    "include": ["reasoning.encrypted_content"], "reasoning": {"effort": "high", **({"summary": want} if want else {})}}
+            st, b = post("https://api.openai.com/v1/responses", h, body)
+            trace(f"{model} summary={want}", st, b, pick)
+        calls = [o for o in b.get("output", []) if o["type"] == "function_call"]
+        if calls:
+            results = [{"type": "function_call_output", "call_id": c["call_id"], "output": "18C, rain"} for c in calls]
+            trace(f"{model} turn 2, kept", *post("https://api.openai.com/v1/responses", h, {**body, "input": items + b["output"] + results}), pick)
+    else:
+        local = model.startswith("qwen")
+        url = "http://localhost:8080/v1/chat/completions" if local else "https://openrouter.ai/api/v1/chat/completions"
+        h = {} if local else {"authorization": "Bearer " + KEYS["OPENROUTER_API_KEY"]}
+        extra = {"reasoning_effort": "high"} if local else {"reasoning": {"effort": "high"}}
+        def pick(b):
+            m = b["choices"][0]["message"]
+            return (m.get("reasoning_content") or m.get("reasoning"),
+                    sum(len(d.get("data") or d.get("signature") or "") for d in m.get("reasoning_details") or []))
+        trace(f"{model}", *post(url, h, {"model": model, "messages": [{"role": "user", "content": HARD}], "max_tokens": 6000, **extra}), pick)
+
+
+def streams(model):
+    """Record what Mistral really sends, streamed and not, for the decoder's tests."""
+    h = {"authorization": "Bearer " + KEYS["MISTRAL_API_KEY"], "content-type": "application/json"}
+    url = "https://api.mistral.ai/v1/chat/completions"
+    body = {"model": model, "messages": [{"role": "user", "content": "What is 17*23?"}], "max_tokens": 1500}
+    report(f"{model} whole", *post(url, h, body), chat_summary)
+    req = urllib.request.Request(url, json.dumps({**body, "stream": True}).encode(), h)
+    with urllib.request.urlopen(req, timeout=180) as r:
+        raw = r.read()
+    save(f"{model} stream.txt", raw)
+    shapes = {}
+    for line in raw.decode().splitlines():
+        if line.startswith("data: {"):
+            choices = json.loads(line[6:]).get("choices") or [{}]
+            kind = type(choices[0].get("delta", {}).get("content")).__name__
+            shapes[kind] = shapes.get(kind, 0) + 1
+    emit(f"{model + ' stream':58} 200  content shapes={shapes}")
+
+
+PROBES = {
+    "reasoning": (reasoning, ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna",
+                              "qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5"]),
+    "openai": (openai, ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-5.5"]),
+    "audio": (audio, ["gpt-audio-1.5"]),
+    "anthropic": (anthropic, ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]),
+    "openrouter": (openrouter, ["google/gemini-4-argon", "google/gemini-3.8-flash"]),
+    "mistral": (mistral, ["mistral-5-flash", "mistral-5-nano", "devstral-latest", "mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"]),
+    "streams": (streams, ["mistral-large-4", "mistral-5-flash"]),
+}
+
+
+def run(probe, model):
+    LOCAL.lines = []
+    try:
+        probe(model)
+    except Exception as e:  # keep the other models' results
+        emit(f"{model}: probe failed: {e!r}")
+    return LOCAL.lines
+
+
+if __name__ == "__main__":
+    names = [a for a in sys.argv[1:] if a != "--save"]
+    SAVE = "--save" in sys.argv[1:]
+    jobs = [(n, *PROBES[n][:1], m) for n in names or PROBES for m in PROBES[n][1]]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for (name, _, model), lines in zip(jobs, pool.map(lambda j: run(j[1], j[2]), jobs)):
+            print(f"\n## {name} {model}", *lines, sep="\n", flush=True)

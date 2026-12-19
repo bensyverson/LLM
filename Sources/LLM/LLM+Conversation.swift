@@ -185,14 +185,13 @@ public extension LLM.Conversation {
         let isMistral = provider.isMistral
         let isOpenAI = provider.isOpenAI
         let model = configuration.model ?? provider.model(type: configuration.modelType, inference: configuration.inference)
-        let isGPT5 = model.isGPT5
-        // For GPT-5 models, always skip temperature/topP (they only support default values)
-        // For older o-series reasoning models, also skip
-        let skipTemp = isGPT5 || model.alwaysSkipSamplingParams || configuration.inference == .reasoning
+        let usesGPT5Reasoning = model.usesGPT5ReasoningDefaults(from: provider)
+        // Modern OpenAI and Claude models reject sampling parameters, as does reasoning on older ones
+        let skipTemp = model.rejectsSampling(from: provider) || configuration.inference == .reasoning
         // Anthropic forbids specifying both temperature and top_p
         let skipTopP = skipTemp || (isAnthropic && configuration.temperature != nil)
         let skipFreq = isAnthropic
-        let skipStop = isGPT5 // GPT-5 doesn't support stop parameter
+        let skipStop = model.rejectsStop(from: provider)
         let maxReasoningTokenCount = configuration.inference == .reasoning ? configuration.maxReasoningTokens ?? 1024 : 0
         // Token budget calculation differs between providers:
         // - OpenAI: reasoning + output share max_completion_tokens budget
@@ -204,11 +203,11 @@ public extension LLM.Conversation {
                 // Treat 0 as unset since Anthropic requires max_tokens >= 1
                 if let maxTokens = configuration.maxTokens, maxTokens > 0 { return maxTokens }
                 return model.maxOutputTokens ?? 16384
-            } else if isGPT5, configuration.inference == .reasoning, configuration.maxTokens == nil {
-                // GPT-5 with reasoning: if user doesn't specify maxTokens, don't set a limit
+            } else if usesGPT5Reasoning, configuration.inference == .reasoning, configuration.maxTokens == nil {
+                // GPT-5 and later with reasoning: if user doesn't specify maxTokens, don't set a limit
                 return 0
             } else {
-                // OpenAI non-GPT5 or with explicit maxTokens: combine reasoning + output
+                // Older OpenAI models, or with explicit maxTokens: combine reasoning + output
                 return (configuration.maxTokens ?? 0) + maxReasoningTokenCount
             }
         }()
@@ -225,10 +224,10 @@ public extension LLM.Conversation {
             return .init(effort: (configuration.reasoningEffort ?? .high).anthropicEffort)
         }()
 
-        // For GPT-5 models with .reasoning inference, auto-set reasoning_effort if not specified
+        // For GPT-5 and later with .reasoning inference, auto-set reasoning_effort if not specified
         // Clamp .max to .xhigh for OpenAI (max is Anthropic-only)
         let effectiveReasoningEffort: LLM.OpenAICompatibleAPI.ChatCompletion.ReasoningEffort? = {
-            if isOpenAI, configuration.inference == .reasoning, isGPT5 {
+            if isOpenAI, configuration.inference == .reasoning, usesGPT5Reasoning {
                 let effort = configuration.reasoningEffort ?? .high
                 return effort == .max ? .xhigh : effort
             }

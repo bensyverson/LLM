@@ -11,7 +11,7 @@ rather than waiting for the full response. LLM provides streaming through
 ### Stream a conversation
 
 ```swift
-let stream = openai.streamChat(conversation: conversation)
+let stream = await openai.streamChat(conversation: conversation)
 
 for try await event in stream {
     switch event {
@@ -37,13 +37,13 @@ Start a new streaming conversation or continue an existing one:
 
 ```swift
 // Start new
-let stream = openai.streamConversation(
+let stream = await openai.streamConversation(
     systemPrompt: "You are a helpful assistant.",
     userMessage: "Tell me a story."
 )
 
 // Continue existing
-let stream = openai.streamContinueConversation(
+let stream = await openai.streamContinueConversation(
     conversation,
     userMessage: "Make it longer."
 )
@@ -59,13 +59,26 @@ let stream = openai.streamContinueConversation(
 The `.completed` event is always the last event in the stream and contains the same
 ``LLM/LLM/ConversationResponse`` you would get from the non-streaming API.
 
+### Errors, warnings and cancellation
+
+If the provider reports an error partway through, the stream throws
+``LLM/LLM/OpenAICompatibleAPI/OpenAIError/providerError(code:message:)``. Any text already
+received has been delivered, but there is no `.completed` event.
+
+If a provider sends something the library doesn't recognize, that part is skipped, the
+stream goes on, and ``LLM/LLM/ConversationResponse/warnings`` on the `.completed` event
+says what was skipped.
+
+To stop early, break out of the loop and let go of the stream, or cancel the task reading it.
+Either one cancels the underlying request.
+
 ### Multimodal messages
 
 Streaming works identically with multimodal messages — no special handling is needed.
 Use the `[ContentPart]` overloads to include images in streamed conversations:
 
 ```swift
-let stream = openai.streamConversation(
+let stream = await openai.streamConversation(
     systemPrompt: "You are a helpful assistant.",
     userMessage: [
         .text("What's in this image?"),

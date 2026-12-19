@@ -9,6 +9,10 @@ import Foundation
 
 public extension LLM {
     /// The model performance tier. Each provider maps these to specific model names.
+    ///
+    /// The mapping is frozen: tiers keep pointing at the models they name today, and one
+    /// changes only when its model is about to be retired. To use a newer model, name it
+    /// exactly with ``ConversationConfiguration/model`` or ``ChatConfiguration/model``.
     enum ModelType: String, Friendly {
         /// A fast, cost-efficient model (e.g. GPT-5 Mini, Claude Haiku).
         case fast
@@ -56,11 +60,12 @@ public extension LLM.Provider {
         case .mistral(apiKey: _):
             switch type {
             case .fast:
-                .mistralSmall
+                // The constants are `-latest` aliases, which move, so the tiers name exact models.
+                LLM.OpenAICompatibleAPI.ModelName(rawValue: "mistral-small-2603")
             case .standard:
-                .mistralMedium
+                LLM.OpenAICompatibleAPI.ModelName(rawValue: "mistral-medium-2604")
             case .flagship:
-                .mistralLarge
+                LLM.OpenAICompatibleAPI.ModelName(rawValue: "mistral-large-4")
             }
         case .lmStudio:
             .placeholder

@@ -17,17 +17,21 @@ public extension LLM {
     /// tool call fragments are yielded as they arrive, followed by a final
     /// `.completed` event containing the full ``ConversationResponse``.
     ///
+    /// The stream throws if the provider reports an error partway through. Dropping the
+    /// stream, or cancelling the task that reads it, cancels the request.
+    ///
     /// - Parameter conversation: The conversation to stream.
     /// - Returns: A stream of events representing the model's incremental response.
     func streamChat(conversation: Conversation) -> AsyncThrowingStream<StreamEvent, Error> {
         AsyncThrowingStream { continuation in
-            Task {
+            let task = Task {
                 do {
                     try await _streamChat(conversation: conversation, continuation: continuation)
                 } catch {
                     continuation.finish(throwing: error)
                 }
             }
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 
@@ -129,7 +133,7 @@ extension LLM {
         // Platform-conditional streaming setup
         #if canImport(AsyncHTTPClient)
             let (parser, rateLimitInfo) = try await api.streamingChatCompletionLinux(
-                with: jsonData, provider: provider,
+                with: jsonData, provider: provider, timeout: timeout,
             )
             if let info = rateLimitInfo {
                 await chatRateLimiter.updateLimits(
@@ -142,7 +146,8 @@ extension LLM {
                 continuation: continuation, conversation: conversation,
             )
         #else
-            let (parser, httpResponse, _) = try await api.streamingChatCompletion(with: jsonData)
+            let (bytes, httpResponse) = try await api.openStream(with: jsonData, timeout: timeout)
+            let parser = OpenAICompatibleAPI.SSEParser(lines: OpenAICompatibleAPI.ByteLineSequence(bytes: bytes))
             if let info = RateLimitInfo.parse(from: httpResponse, provider: provider) {
                 await chatRateLimiter.updateLimits(
                     maxRequests: info.requestLimit,
@@ -167,21 +172,23 @@ extension LLM {
         conversation: Conversation,
     ) async throws where Lines.Element == String {
         var accumulator = OpenAICompatibleAPI.StreamAccumulator()
+        var warnings: [String] = []
 
         if isAnthropic {
-            try await processAnthropicStream(parser: parser, accumulator: &accumulator, continuation: continuation)
+            try await processAnthropicStream(
+                parser: parser, accumulator: &accumulator, warnings: &warnings, continuation: continuation,
+            )
         } else {
-            try await processOpenAIStream(parser: parser, accumulator: &accumulator, continuation: continuation)
+            try await processOpenAIStream(
+                parser: parser, accumulator: &accumulator, warnings: &warnings, continuation: continuation,
+            )
         }
 
         // Build final response from accumulator
         let rawResponse = accumulator.buildResponse(isAnthropic: isAnthropic)
 
-        let text = rawResponse.content?.first(where: { $0.type == .text })?.text
-            ?? rawResponse.choices?.first?.message.textContent
-
-        let thinking = rawResponse.content?.first(where: { $0.type == .thinking })?.thinking
-            ?? rawResponse.choices?.first?.message.reasoning_content
+        let text = rawResponse.joinedText
+        let thinking = rawResponse.joinedThinking
 
         let toolCalls = Self.extractToolCalls(from: rawResponse)
 
@@ -205,14 +212,24 @@ extension LLM {
             toolCalls: toolCalls,
             conversation: updatedConversation,
             rawResponse: rawResponse,
+            warnings: warnings,
         )
         continuation.yield(.completed(conversationResponse))
         continuation.finish()
     }
 
+    /// Adds a warning that part of a streamed reply couldn't be read, once per distinct problem.
+    private func warn(_ problem: String, in warnings: inout [String]) {
+        let warning = "Part of the streamed response was skipped: unrecognized \(problem)."
+        if !warnings.contains(warning) {
+            warnings.append(warning)
+        }
+    }
+
     private func processOpenAIStream<Lines: AsyncSequence>(
         parser: OpenAICompatibleAPI.SSEParser<Lines>,
         accumulator: inout OpenAICompatibleAPI.StreamAccumulator,
+        warnings: inout [String],
         continuation: AsyncThrowingStream<StreamEvent, Error>.Continuation,
     ) async throws where Lines.Element == String {
         let decoder = JSONDecoder()
@@ -224,22 +241,36 @@ extension LLM {
                 .split(separator: "\n", omittingEmptySubsequences: true)
                 .map(String.init)
 
-            for jsonString in jsonLines.isEmpty ? [event.data] : jsonLines {
+            for jsonString in jsonLines where jsonString != "[DONE]" {
                 guard let data = jsonString.data(using: .utf8) else { continue }
 
                 let chunk: OpenAICompatibleAPI.OpenAIStreamChunk
                 do {
                     chunk = try decoder.decode(OpenAICompatibleAPI.OpenAIStreamChunk.self, from: data)
                 } catch {
+                    warn("chunk", in: &warnings)
                     continue
+                }
+                if let error = chunk.error {
+                    throw error.asOpenAIError
+                }
+                for issue in chunk.issues {
+                    warn(issue, in: &warnings)
                 }
 
                 // Emit deltas before accumulating
                 if let choice = chunk.choices?.first {
-                    if let content = choice.delta.content, !content.isEmpty {
-                        continuation.yield(.textDelta(content))
+                    for part in choice.delta.parts {
+                        switch part {
+                        case let .text(text) where !text.isEmpty:
+                            continuation.yield(.textDelta(text))
+                        case let .thinking(thinking) where !thinking.isEmpty:
+                            continuation.yield(.thinkingDelta(thinking))
+                        default:
+                            break
+                        }
                     }
-                    if let reasoning = choice.delta.thinking, !reasoning.isEmpty {
+                    if let reasoning = choice.delta.separateThinking, !reasoning.isEmpty {
                         continuation.yield(.thinkingDelta(reasoning))
                     }
                     if let tcChunks = choice.delta.tool_calls {
@@ -263,6 +294,7 @@ extension LLM {
     private func processAnthropicStream<Lines: AsyncSequence>(
         parser: OpenAICompatibleAPI.SSEParser<Lines>,
         accumulator: inout OpenAICompatibleAPI.StreamAccumulator,
+        warnings: inout [String],
         continuation: AsyncThrowingStream<StreamEvent, Error>.Continuation,
     ) async throws where Lines.Element == String {
         let decoder = JSONDecoder()
@@ -274,7 +306,13 @@ extension LLM {
             do {
                 event = try decoder.decode(OpenAICompatibleAPI.AnthropicStreamEvent.self, from: data)
             } catch {
+                warn("event", in: &warnings)
                 continue
+            }
+            if let reported = event.error, let error = OpenAICompatibleAPI.ProviderErrorBody(
+                reportedBy: .object(["error": reported]),
+            ) {
+                throw error.asOpenAIError
             }
 
             // Emit deltas before accumulating

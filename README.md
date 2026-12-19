@@ -33,7 +33,7 @@ var result = try await llm.startConversation(
 result = try await llm.continueConversation(result.conversation, userMessage: "Tell me more.")
 
 // Streaming
-for try await event in llm.streamChat(conversation: result.conversation) {
+for try await event in await llm.streamChat(conversation: result.conversation) {
     switch event {
     case .textDelta(let text): print(text, terminator: "")
     case .completed(let response): print("\nDone: \(response.text ?? "")")

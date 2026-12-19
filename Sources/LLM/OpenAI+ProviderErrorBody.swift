@@ -1,0 +1,62 @@
+//
+//  OpenAI+ProviderErrorBody.swift
+//  LLM
+//
+
+import Foundation
+
+extension LLM.OpenAICompatibleAPI {
+    /// An error a provider reported in a JSON body, in any of the shapes seen so far:
+    /// `{"error": {"code" or "type", "message"}}`, `{"error": "message"}`,
+    /// or `{"object": "error", "message": …}`.
+    struct ProviderErrorBody: Friendly {
+        let code: String?
+        let message: String
+
+        var asOpenAIError: OpenAIError {
+            .providerError(code: code, message: message)
+        }
+
+        /// Returns the error a JSON value reports, or `nil` if it reports none.
+        init?(reportedBy value: JSONValue) {
+            guard case let .object(body) = value else { return nil }
+            let details: JSONValue
+            if let error = body["error"] {
+                details = error
+            } else if body["object"] == .string("error") || body["type"] == .string("error") {
+                details = value
+            } else {
+                return nil
+            }
+
+            switch details {
+            case let .string(text) where !text.isEmpty:
+                code = nil
+                message = text
+            case let .object(fields) where !fields.isEmpty:
+                code = Self.text(fields["code"]) ?? Self.text(fields["type"])
+                message = Self.text(fields["message"]) ?? Self.json(details)
+            default:
+                return nil // null or empty: some servers always include the field
+            }
+        }
+
+        /// Returns the error a response body reports, or `nil` if it reports none.
+        static func find(in data: Data) -> ProviderErrorBody? {
+            guard let value = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+            return ProviderErrorBody(reportedBy: value)
+        }
+
+        private static func text(_ value: JSONValue?) -> String? {
+            switch value {
+            case let .string(text): text
+            case let .integer(number): String(number)
+            default: nil
+            }
+        }
+
+        private static func json(_ value: JSONValue) -> String {
+            (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "Unknown error"
+        }
+    }
+}

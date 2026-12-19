@@ -1,0 +1,450 @@
+# LLM modernization plan
+
+Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 and 1 are done and accepted (2026-12-19). Next: Phase 2.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
+
+## 1. Verdict on the hypothesis
+
+Mostly right, with one change. Build the new API beside the old one, but do **not** rebuild the old API on top of it. Fix the old path in place, leave it standing, and send it through the new core in exactly one case: OpenAI requests with tools, which need `/v1/responses`.
+
+What I read that decides this:
+
+- **Operator switches exhaustively on two LLM enums.** `StreamEvent` at `O/Operative+Run.swift:578-587`, `Role` at `O/ConversationFormatter.swift:27-32` and `O/Message+ChatMessage.swift:10-15`. Adding a case to either breaks Operator's build, despite the "adding cases is fine" ruling. Neither is touched in this plan.
+- **`ChatMessage`'s Codable is both the OpenAI wire format and the persistence format** (`S/OpenAI+ChatCompletion.swift:340-374`, sent as-is at `:220`). It is lossy: a PDF encodes as `"[Unsupported: PDF content]"` (`:405-408`) and image filename and description are dropped on decode (`:432`). It also splits a turn across `content`, `tool_calls` and `reasoning_content` (`:262-269`), so block order cannot be replayed.
+- **Errors are `OpenAIError.badResponseCode(Int)`** (`S/OpenAI.swift:116-123`). Throwing something richer from existing methods would silently stop callers' `catch` clauses matching.
+- **`Conversation.request(for:)` is public and Operator uses it for batch bodies** (`O/Operative+RequestBody.swift:21-35`). It must stay the body that is actually sent, which is why the old path keeps its own builder.
+- **Operator adds its own inits to `ConversationConfiguration`** (`O/ConversationConfiguration+Convenience.swift:12-48`) and 20 global aliases (`O/TypeAliases.swift:14-81`). So no new inits go on old types. New names nest under `LLM` and may reuse an aliased name only for the identical type.
+
+**Rejected alternative: evolve the existing types in place.** It is smaller, and it is the right tool for the fixes (Phase 1). It fails on the five facts above, and "no default model" cannot be retrofitted onto `init(modelType: = .fast)` (`S/LLM+Conversation.swift:110`).
+
+## 2. Architecture
+
+```
+old API (frozen, fixed in place) ──► request(for:) ──► legacy transport
+        └─ OpenAI + tools + modern model ─┐
+new API: send / stream / decide ──► Request ──► wire coder ──► transport ──► Response
+                                      ▲ ModelFacts: caller-supplied > built-in defaults
+```
+
+- **One neutral core**: `Request`, `Message`, `Block`, `Response`, `Event`, `APIError`, `ModelFacts`.
+- **Three internal conversation coders** (Messages, Responses, Chat Completions) and two decision coders (System One, OpenAI decisions).
+- **One internal transport seam** (URLSession on Apple, AsyncHTTPClient on Linux as today), so tests run request to response from fixtures. Today's tests have no network seam.
+- **Reused unchanged**: `Provider`, `ModelName`, `ToolDefinition`, `JSONSchema`, `ToolChoice`, `ToolCall`, `JSONValue`, `RateLimiter`.
+- **History is append-only and the library never edits it.** The new path does no in-flight image resizing or stripping; resizing becomes a helper the caller applies once.
+- **Reasoning is replayed as opaque JSON**, in order, and only to the wire that produced it; otherwise it is dropped.
+
+## 3. Public signatures
+
+```swift
+public extension LLM {
+    func send(_ request: Request) async throws -> Response
+    nonisolated func stream(_ request: Request) -> AsyncThrowingStream<Event, any Error>
+    func decide(_ request: DecisionRequest) async throws -> DecisionResponse
+    func modelInfo(for model: ModelName) async throws -> ModelInfo
+    func models() async throws -> [ModelInfo]
+    /// The exact bytes `send` would post (replaces request(for:) for batch use).
+    static func body(for request: Request, provider: Provider) throws -> Data
+
+    struct Request: Friendly {
+        public var model: ModelName                  // required; no default
+        public var system: String?
+        public var messages: [Message]
+        public var tools: [ToolDefinition]
+        public var toolChoice: ToolChoice?
+        public var parallelToolCalls: Bool?
+        public var effort: Effort?                   // nil = send nothing
+        public var reasoningDisplay: ReasoningDisplay // .summarized (default) | .omitted
+        public var maxOutputTokens: Int?
+        public var temperature: Double?
+        public var topP: Double?
+        public var stopSequences: [String]
+        public var audio: AudioOutput?               // nil = text only
+        public var caching: Caching                  // .automatic(ttl:) | .off
+        public var wire: Wire?                       // nil = chosen for you
+        public var facts: ModelFacts?                // caller overrides
+        public var extraBody: [String: JSONValue]    // escape hatch
+        public init(model: ModelName, system: String? = nil, messages: [Message], /* rest defaulted */)
+        public init(model: ModelName, system: String? = nil, user: String, /* rest defaulted */)
+    }
+
+    struct Message: Friendly {
+        public enum Role: String, Friendly { case user, assistant }
+        public var role: Role
+        public var content: [Block]
+        public static func user(_ text: String) -> Message
+        public static func user(_ content: [Block]) -> Message
+        public static func toolResults(_ results: [ToolResult]) -> Message
+    }
+
+    enum Block: Friendly {                           // hand-written, type-tagged Codable
+        case text(String)
+        case image(data: Data, mediaType: String)
+        case document(data: Data, mediaType: String, title: String?)
+        case audio(data: Data, format: AudioFormat)
+        case toolCall(ToolCall)
+        case toolResult(ToolResult)
+        case reasoning(text: String, replay: Opaque?) // text may be empty; replay is sent back untouched
+        case opaque(Opaque)                          // unknown provider block, kept
+    }
+    struct ToolResult: Friendly { public var id: String; public var content: [Block]; public var isError: Bool }
+    struct Opaque: Friendly { public var wire: Wire; public var json: JSONValue }
+
+    struct Response: Friendly {
+        public var message: Message                  // append to history as-is
+        public var stopReason: StopReason
+        public var usage: Usage
+        public var model: String
+        public var requestID: String?
+        public var audio: AudioClip?
+        public var warnings: [String]
+        public var text: String? { get }             // all text blocks joined
+        public var reasoning: String? { get }        // all readable reasoning joined
+        public var toolCalls: [ToolCall] { get }
+    }
+
+    enum Event: Friendly { case text(String), reasoning(String), toolCall(ToolCallDelta), completed(Response) }
+
+    // Open strings, following ModelName's pattern, so a new rung needs no release.
+    struct Effort: RawRepresentable, Friendly { /* .none .minimal .low .medium .high .xhigh .max */ }
+    struct StopReason: RawRepresentable, Friendly { /* .endTurn .toolUse .maxTokens .stopSequence .refusal */ }
+    enum Wire: String, Friendly { case messages, responses, chatCompletions }
+
+    struct Usage: Friendly {
+        public var inputTokens: Int                  // uncached
+        public var outputTokens: Int
+        public var cacheReadTokens: Int
+        public var cacheWriteTokens: Int
+        public var reasoningTokens: Int
+        public var totalInputTokens: Int { get }
+    }
+
+    struct APIError: Error, Friendly {
+        public enum Kind: String, Friendly {
+            case rateLimited, overloaded, unauthorized, invalidRequest, contextLength,
+                 unsupported, notFound, server, transport, malformedResponse, unknown
+        }
+        public var kind: Kind
+        public var message: String                   // the provider's own sentence
+        public var status: Int?                      // nil = raised locally or inside a 200
+        public var providerCode: String?
+        public var requestID: String?
+        public var retryAfter: Duration?
+        public var body: String?
+        public var isRetryable: Bool { get }
+    }
+
+    struct ModelFacts: Friendly {                    // nil always means unknown, so try
+        public var efforts: [Effort]?                // contains .none if thinking can be turned off
+        public var imageInput, pdfInput, audioInput, audioOutput: Bool?
+        public var tools, forcedToolChoice, sampling: Bool?
+        public var contextWindow, maxOutputTokens: Int?
+    }
+    struct ModelInfo: Friendly { public var id: ModelName; public var displayName: String?; public var facts: ModelFacts; public var isDeprecated: Bool? }
+
+    struct DecisionRequest: Friendly { public var model: ModelName; public var state: JSONValue; public var questions: [Question] }
+    struct Question: Friendly {
+        public var id: String
+        public var kind: Kind
+        public enum Kind: Friendly {
+            case predicate(instructions: String, whenTrue: String?, whenFalse: String?)
+            case choice(instructions: String, options: [Option])
+            case score(instructions: String, levels: [String])
+        }
+    }
+    struct DecisionResponse: Friendly {
+        public var answers: [Answer]                 // question order
+        public var model: String
+        public var usage: Usage
+        public func probability(_ id: String) throws -> Double
+        public func choice(_ id: String) throws -> Answer.Choice
+        public func score(_ id: String) throws -> Answer.Score
+    }
+
+    struct AudioFormat: RawRepresentable, Friendly { /* .wav .mp3 .pcm16 */ }
+    struct AudioOutput: Friendly { public var voice: String; public var format: AudioFormat }
+    struct AudioClip: Friendly { public var data: Data; public var format: AudioFormat; public var transcript: String? }
+}
+```
+
+Three additive changes to existing types:
+
+- `ModelName: ExpressibleByStringLiteral`.
+- `ToolCallDelta: Friendly`.
+- `Provider.openRouter(apiKey:)`, mirrored in `SimpleProvider`.
+
+Tri-state is `Bool?`, the Swift idiom, in place of Goodall's `Support` enum.
+
+## 4. Call sites
+
+```swift
+// OLD: keeps compiling
+let config = LLM.ChatConfiguration(systemPrompt: "Be brief.", user: "Capital of France?",
+                                   modelType: .flagship, inference: .reasoning)
+let answer: String = try await llm.chat(configuration: config)
+
+// NEW: one-shot
+let r = try await llm.send(.init(model: "claude-opus-5-5", system: "Be brief.",
+                                 user: "Capital of France?", effort: .high))
+print(r.text ?? "")
+
+// Streaming (no await needed to create the stream)
+for try await event in llm.stream(request) {
+    if case .text(let delta) = event { print(delta, terminator: "") }
+}
+
+// Tools across two turns; reasoning travels inside response.message untouched
+var req = LLM.Request(model: "gpt-6.2-sol", user: "Weather in Paris?", tools: [weather], effort: .low)
+let first = try await llm.send(req)
+req.messages.append(first.message)
+req.messages.append(.toolResults(first.toolCalls.map {
+    .init(id: $0.id, content: [.text(run($0))], isError: false)
+}))
+let second = try await llm.send(req)
+
+// Local server
+let local = LLM(provider: .localhost(port: 8080))
+let loaded = try await local.models()                       // qwen4-35b-a3b, imageInput: true
+let seen = try await local.send(.init(model: "qwen4-35b-a3b",
+    messages: [.user([.text("What is this?"), .image(data: png, mediaType: "image/png")])]))
+
+// Decision
+let d = try await LLM(provider: .openRouter(apiKey: key)).decide(.init(
+    model: "typesafe/jev-1.14", state: .string(ticket), questions: [
+        .choice("team", "Which team handles this?", options: [.init("billing", "Payments"), .init("technical", "Bugs")]),
+        .predicate("urgent", "Does this need a reply today?"),
+    ]))
+let team = try d.choice("team").key
+let urgent = try d.probability("urgent") >= 0.8
+
+// Audio clip in and out
+var a = LLM.Request(model: "gpt-audio-1.5",
+    messages: [.user([.audio(data: wav, format: .wav), .text("Answer the recording.")])])
+a.audio = .init(voice: "alloy", format: .wav)
+let spoken = try await llm.send(a)                          // spoken.audio?.data, .transcript
+```
+
+### Reasoning: what callers can see
+
+Two separate things travel in a `.reasoning` block: `text`, for people, and `replay`, the provider's signed or encrypted data, which goes back unchanged. Callers read `text` through `Event.reasoning` while streaming, `Response.reasoning`, or the blocks in order.
+
+**Requirement (owner): thinking must stream, on OpenRouter and local servers included.** Each chunk becomes an `Event.reasoning` as it arrives and is never held until the answer starts.
+
+| Source | Readable text | What the wire must do |
+|---|---|---|
+| Claude 5.5 | Summary, only on request (observed) | Send `thinking.display: "summarized"`; stream `thinking_delta` |
+| OpenAI | Summary, only on request, and sometimes none even then (observed) | Send `reasoning.summary: "auto"`; stream summary deltas |
+| OpenRouter | Varies by model (observed) | Stream `reasoning`; collect `reasoning_details` for replay |
+| Local servers | Qwen sent its thinking as `reasoning_content` (observed) | Stream `reasoning_content` or `reasoning` |
+| Mistral | Thinking parts in `content` (observed) | Stream them as reasoning |
+
+`reasoningDisplay` defaults to `.summarized`, because otherwise Claude 5.5 and OpenAI return empty text with no hint why. It is sent only where a model takes it, never to the legacy models in section 7. Empty text is normal and is not an error.
+
+## 5. How old and new relate
+
+**Delegation.** Old methods keep their own builders and transport. The single reroute is `.openAI` with tools on a non-legacy model. That goes Conversation → `Request` → Responses coder → `Response`, then back to a `ConversationResponse` with a synthesized `rawResponse` in the `choices` shape. The streaming path already synthesizes `rawResponse` this way (`S/OpenAI+StreamingTypes.swift:257-353`). Errors on the old path are mapped back to `badResponseCode`.
+
+- The rerouted body always states `strict: false`. Goodall observed OpenAI rewriting loose schemas when `strict` is omitted.
+- The synthesized usage fills `prompt_tokens`, which Operator reads at `O/TokenUsage.swift:43`.
+
+**Stored data.** No old Codable type gains a stored property, because synthesized decoding requires every non-optional key. A golden JSON fixture of today's `Conversation` and `ConversationResponse` pins this. `request(for:)` itself keeps producing Chat Completions, so a batch body for an OpenAI model with tools and reasoning still gets a 400; `LLM.body(for:provider:)` is the replacement. Public `Request.init(conversation:provider:)` upgrades stored conversations.
+
+**Fixed in place for old callers.**
+
+| # | Today | Fix |
+|---|---|---|
+| 1 | Mistral streaming returns no text on `.flagship` (2 of 2, observed). `Delta.content` is `String?` (`S/OpenAI+StreamingTypes.swift:56`) and undecodable chunks are skipped (`S/LLM+Streaming.swift:231-235`) | Decode string-or-array per chunk, route thinking parts to `.thinkingDelta`, decode fields independently, add a warning for unknown shapes |
+| 2 | Mistral non-streaming loses thinking (observed) | Lift thinking parts into `reasoning_content` when decoding |
+| 3 | OpenAI tools on `.flagship` with `.reasoning`, and on any GPT-6, return 400 (observed) | The Responses reroute |
+| 4 | `isGPT5` matches only the `gpt-5` prefix (`S/OpenAI.swift:100-102`), so GPT-6 gets temperature, top_p and stop sent (400 observed) | Invert, **for the `.openAI` provider only**: sampling and stop are sent only to a frozen legacy list (gpt-3.5, gpt-4 families). Local, Mistral and other servers keep getting them, since they accept them |
+| 5 | `supportsAdaptiveThinking` is three hardcoded IDs (`S/OpenAI.swift:105-107`), so every other Claude gets `budget_tokens` (400 observed on all 5.5) | Invert: budget only for frozen legacy IDs |
+| 6 | Temperature is sent to Claude 5.5 (400 observed); only Opus 4.7 is exempt (`S/OpenAI.swift:110-112`) | Same inversion; silent drop matches existing precedent |
+| 7 | An unknown content block fails the whole decode (`S/OpenAI+ChatCompletion.swift:501-506`; read, not run). `usage` and `object` are equally strict (`:450-452`, `:523`) | Tolerant decode |
+| 8 | Non-streaming takes only the first text block (`S/LLM+API.swift:120`) | Join all text blocks |
+| 9 | `timeout:` does nothing. `session` is never used (`S/LLM.swift:70-94`); requests use `URLSession.shared` (`S/OpenAI+API.swift:39`, `S/OpenAI+StreamingAPI.swift:43`) | Set `URLRequest.timeoutInterval` |
+| 10 | Abandoning a stream does not cancel the request (`S/LLM+Streaming.swift:23-31`) | `onTermination` cancels the task |
+| 11 | Mid-stream provider errors are swallowed (`S/LLM+Streaming.swift:274-278`) | Throw (open question 2) |
+
+The existing budget tests use `.fast`, which is a legacy budget model (`T/ChatConfigurationTests.swift:290-320`), so fixes 4 to 6 should need no test edits (inferred; confirm when implementing).
+
+**Not fixed for old callers.** Forced `tool_choice` on Opus and Sonnet 5.5 stays a 400. The caller asked for a contract, and downgrading it silently would change meaning.
+
+**Deprecated in the last phase.** `ModelType`, `InferenceType` and `Provider.model(type:inference:)`, plus everything that mentions them: `ChatConfiguration`, `Conversation*`, `StreamEvent`, the `chat`, `start`, `continue` and `stream*` methods, and the hardcoded `ModelName` fact properties (`S/ModelName+ContextWindow.swift` and siblings). Tiers are frozen from Phase 0 by a doc comment and the existing pins in `T/ModelTests.swift:77-139`.
+
+## 6. Wire selection
+
+| Provider | Conversation | Decisions |
+|---|---|---|
+| `.anthropic` | Messages | `.unsupported` error |
+| `.openAI` | Responses; Chat Completions when the request carries audio in or out | `POST v1/decisions` |
+| `.openRouter` | Chat Completions, `reasoning` object, `reasoning_details` replayed | `POST v1/systemone` |
+| `.mistral` | Chat Completions, content arrays | try System One, surface the answer |
+| `.lmStudio`, `.localhost`, `.other` | Chat Completions; `Request.wire` selects Responses or Messages | System One |
+
+- The owner's server serves all three conversation wires plus System One, and returns 404 for `/v1/decisions` (observed).
+- The old API keeps Chat Completions for everything except the reroute.
+- Responses requests send `store: false`, never `previous_response_id`, and `include: ["reasoning.encrypted_content"]`. I chose to send `include` because a removed value fails loudly, while a missing ciphertext is a silent 200.
+- The reasoning item is taken from `output_item.done`, never `.added` (Goodall observation).
+- Stop sequences on Responses are an `.unsupported` error (400 observed by Goodall).
+
+## 7. Model facts
+
+**Precedence.** Caller `Request.facts`, then built-in defaults. `send` never makes a hidden catalog request: callers who want checks fetch `modelInfo(for:)` and pass its facts.
+
+**Built-in knowledge never refuses.** It only picks defaults, and the only lists are of old models (legacy budget Claude, legacy sampling GPT), which cannot rot. Anything unrecognized gets modern behaviour.
+
+**Catalogs.** Fetched only when the caller asks, through `modelInfo(for:)` or `models()`.
+
+| Source | What it gives |
+|---|---|
+| Anthropic `GET /v1/models/{id}` | Thinking types, effort ladder, `max_tokens`, image and PDF input |
+| Mistral `GET /v1/models/{id}` | `reasoning_efforts`, which matched live 400s on all five models (observed), plus context, capabilities, deprecation |
+| OpenRouter `GET /models` | Modalities, supported parameters, efforts |
+| Local `GET /v1/models` | Vision, modalities, efforts, context (observed on the owner's server) |
+| OpenAI | Nothing useful; defaults plus its own 400s |
+
+**Unknown model.** Send exactly what was asked. A refusal comes back as `APIError(.invalidRequest)` carrying the provider's sentence.
+
+**A request the supplied facts rule out.** `APIError(.unsupported)` before the network, naming what is accepted. For example: "mistral-5-flash accepts effort low, high, max". The new API never adjusts a request.
+
+I dropped "nearest rung with a warning" after the Mistral findings. With ladders of {none, high} and {low, high, max}, "nearest" to `.low` either turns thinking off or raises cost.
+
+The old API keeps its existing silent adjustments.
+
+## 8. Errors, stop reasons, refusals, cancellation, usage
+
+- **Errors.** One `APIError` covers every failure. That includes errors inside a 200 or mid-stream, bodies with no `error` member (Mistral, TypeSafe's `detail`), and non-JSON bodies. The new path writes nothing to stderr; the old path keeps its print.
+- **Stop reasons.** Open strings; unknown values pass through. A truncated tool call under `.maxTokens` is the loop's concern.
+- **Refusals.** A 200 with `stopReason == .refusal` is returned, not thrown, and `text` may be nil. I did not observe an OpenAI refusal; that mapping rests on documentation. The old path keeps throwing `LLMError.parseResponse` (`S/LLM+API.swift:131-133`).
+- **Cancellation.** Task cancellation and dropping the stream both cancel the HTTP request and surface `CancellationError`.
+- **Preserved thinking.** The Anthropic 400 for an edited prefix is surfaced as it arrives, and a `[Message].droppingReasoning()` helper makes the documented recovery one line. There is no automatic retry.
+- **Usage.** Normalized. `inputTokens` is uncached and `totalInputTokens` adds the cache fields. Cost is left out for now; it is additive later.
+
+## 9. Audio
+
+**Now.** Clips in via `Block.audio` as `input_audio`, and clips out via `Request.audio`, both on Chat Completions only and non-streaming. Both directions were observed on gpt-audio-1.5; input also on Gemini 3.8 Flash through OpenRouter. On output `content` is null and the text is in `transcript` (observed). Audio in history is replayed as its transcript text (inferred to be sufficient; live check).
+
+**WAV header.** The returned WAV has RIFF size 0xFFFFFFFF. No fixer is needed: `AVAudioFile` read every frame and `AVAudioPlayer` reported the right duration (observed 2026-12-18).
+
+**Kept open for full duplex.**
+
+- A live session gets its own entry point and event type; nothing is bent into `send`.
+- `AudioFormat`, the tool types and `Provider` are transport-neutral, so a session can reuse them.
+- No public type assumes HTTP.
+- A WebSocket on Linux would need a dependency, which needs the owner's permission at that time.
+
+## 10. Gemini, and the LLM/Operator boundary
+
+**Gemini: OpenRouter.** The tool loop and audio input pass there today. Direct support is either a fourth wire that cannot be tested (no Google key), or Google's OpenAI-compatible route. On that route thought signatures reportedly ride in `extra_content` on tool calls (third-party, not run), and its `/v1beta/openai/` path does not fit `.other`'s base-URL convention (`S/OpenAI.swift:181`). Revisit when there is a key.
+
+**Boundary: keep it.** LLM is one request and one response on any wire, plus facts, errors, decisions and clips. Operator is many requests: the loop, tool execution, budgets, MCP and compaction.
+
+- Moving wire code into Operator would force the MCP dependency on one-shot and voice users.
+- The split's real cost was naming (20 aliases), which the new neutral types remove.
+- Decision-as-tool and routing adapters belong in Operator later.
+- A single package with two products is worth considering when Operator is modernized, not now.
+
+Two notes for that later work:
+
+- Operator rebuilds messages every turn (`O/Operative+Run.swift:185-201`), which drops reasoning. That is safe, and it is the reason to move it to `Message`.
+- Its `LLMServiceAdapter` does not propagate cancellation (`O/LLMServiceAdapter.swift:66-82`).
+
+## 11. Phases
+
+Every phase ends with the suite green, `swiftformat --lint`, DocC updated, and Operator built against the working tree.
+
+| # | Content | Failing tests first | Files | Live check |
+|---|---|---|---|---|
+| 0 | Safety net, no behaviour change. Golden request bodies for a provider × tier × tools matrix; golden Codable fixtures; `scripts/check-operator.sh`; fixture saving in `scripts/probe-providers.py`. Freeze tiers with a doc comment | These are pins, so they pass at once | `T/`, `scripts/` | None |
+| 1 | Fixes 1, 2, 4 to 11; README `await`; Mistral pin (agreed) | Recorded Mistral array stream yields text and thinking; mixed array-then-string stream; `gpt-6.2-sol` body has no temperature; `claude-opus-5-5` reasoning body is adaptive; unknown block decodes; two text blocks join; timeout reaches the request; dropped stream cancels | `S/OpenAI+StreamingTypes.swift`, `S/LLM+Streaming.swift`, `S/LLM+Conversation.swift`, `S/LLM+ChatConfiguration.swift`, `S/OpenAI+ChatCompletion.swift`, `S/LLM+API.swift`, `S/OpenAI+API.swift`, `S/OpenAI+StreamingAPI.swift` | Mistral `.flagship` and 5-flash streaming; Opus 5.5 `.reasoning`; GPT-6 with temperature |
+| 2 | Internal core, transport seam, Responses coder, reroute (fix 3) | Body from fixture; `strict: false`; reasoning item replayed verbatim from `.done`; `summary: auto` sent by default and its deltas stream; stream collect equals blocking decode; legacy response shape and usage | New `Core/`, `Wires/`, `Transport/` | `.flagship` + `.reasoning` + tools, two turns, both modes |
+| 3 | Messages coder: signed thinking replay, unknown blocks kept, refusal, mid-stream error | Thinking and signature round-trip in order; `signature_delta` assembled; effort to `output_config`; `display: summarized` sent by default and left out for legacy models; `thinking_delta` streams | `Wires/` | Opus and Sonnet 5.5 two-turn through the library (accepted by the API in the probe) |
+| 4 | Chat coder; `.openRouter`; local; Mistral arrays; **make the API public**; DocC guide | `reasoning_details` replay; `reasoning` and `reasoning_content` chunks each yield `Event.reasoning` before the first text event; tool-role translation; usage requested when streaming | `Wires/`, `S/LLM+Provider.swift`, `S/LLM+SimpleProvider.swift`, docs | Local Qwen with tools, image and PDF; Gemini 4 through OpenRouter; Mistral 5 |
+| 5 | Catalogs, `modelInfo`, `models`, pre-flight errors from supplied facts | Four catalog fixtures to facts; `send` makes no catalog request; an effort the supplied facts rule out throws before the network | New `Catalog/` | One GET per provider |
+| 6 | `decide`: System One and OpenAI decisions, ordered JSON writer, predicate criteria folded on OpenAI as Goodall measured | Question order preserved in bytes; three answer kinds; refusal; `detail` error shapes | New `Decisions/` | Local System One; Jev through OpenRouter; `gpt-6-luna` |
+| 7 | Audio clips | `input_audio` encoding; `modalities` and `audio` members; clip and transcript decode | `Wires/`, `Core/` | gpt-audio-1.5 round trip |
+| 8 | Deprecations and migration guide. Optional: move the old path onto the core behind byte-parity tests | Parity tests only | Old files, docs | None |
+
+**Droppable.**
+
+- Phase 5: defaults plus provider 400s still work.
+- Phases 6 and 7: independent of each other.
+- The optional half of Phase 8.
+- Streamed `reasoning_details` merging in Phase 4: dropping it returned 200 (observed).
+
+Phases 2 to 4 could be public from Phase 3 if early use on OpenAI and Anthropic matters more than letting the surface settle.
+
+**Left out as speculative.** Retries, cost, strict tools, structured output, server tools, mid-conversation system messages, streaming audio, automatic effort fallback, any change to `anthropic-version`.
+
+## 12. Risks
+
+- **Size.** The new code roughly doubles the library, and two paths coexist until a major version.
+- **Reasoning replay.** The server does not catch lost reasoning (a 200 either way, observed on OpenAI, Anthropic and OpenRouter), so correctness rests on offline tests.
+- **Name collisions with Operator's aliases.** Swift's lookup behaviour here is inferred; the check script is the proof.
+- **Deprecation cascade.** Deprecating tiers cascades to nearly the whole old API, and the 372 existing tests will warn unless their suites are marked deprecated. Spike this first.
+- **System One ordering.** Foundation's `JSONEncoder` does not guarantee member order, and option order moves answers (Goodall measurement). This needs a hand-written writer.
+- **Mistral content shape.** Observed shape is in section 15; still record a fixture before writing the decoder.
+- **Tier drift.** `.fast` on OpenAI is gpt-5.4-nano, listed deprecated (documented, not run).
+- **Linux.** The streaming path differs, and I found no evidence it is exercised in CI.
+
+## 13. Decisions
+
+Decided by the owner, 2026-12-18:
+
+1. **Pin the Mistral tiers** to `mistral-small-2603`, `mistral-medium-2604` and `mistral-large-4`. Consent given to change the three assertions in `T/MistralTests.swift:69-84`.
+2. **An effort the model does not offer is an error** in the new API.
+3. **Thinking streams**, including on OpenRouter and local servers.
+
+Taken as defaults unless the owner objects:
+
+- Old streams throw on a mid-stream provider error, where today they end as if complete. Unrecognized chunk shapes warn.
+- Old OpenAI calls move to Responses only when they carry tools and name a modern model.
+- No catalog request happens inside `send` (the draft had one on first use).
+- `reasoningDisplay` defaults to `.summarized`.
+- Deprecation warnings start in the release where Operator has moved.
+
+## 14. Corrections made after the draft
+
+- The draft had no way to ask for readable reasoning, and no `Response.reasoning`. Both were added.
+- Fix 4 is limited to the `.openAI` provider. As drafted, it could have stopped sending temperature to local and Mistral models.
+- Catalog lookups became explicit.
+- The WAV question is closed, and the Mistral pins were checked live.
+- The decision example uses `.choice(...)` and `.predicate(...)` factories that section 3 does not declare; they are to be added to `Question`.
+- `temperature` on Mistral 5 is a 400 (observed) and was missing from section 5. It stays a 400: the provider's message is clear, and no tier uses Mistral 5.
+
+Found while implementing Phases 0 and 1:
+
+- **OpenAI-style streams were not incremental on Apple platforms.** `AsyncBytes.lines` drops the blank lines that end each event, so every event arrived when the stream closed. Fixed with `ByteLineSequence`; Phase 2's transport must not go back to `.lines`.
+- Fixes 5 and 6 apply to names containing `claude`. Other names behind `.anthropic(baseURL:)` keep the old behaviour, for the same reason fix 4 is limited to `.openAI`.
+- Old streams throw a new case, `OpenAIError.providerError(code:message:)`, since `badResponseCode(Int)` cannot carry the message. Errors inside a non-streaming 200 throw it too.
+- On Linux the streaming timeout is a limit on the whole stream, so it is only ever raised above today's 300 seconds. Not run on Linux.
+- `.reasoning` with GPT-6 and later now follows the GPT-5 rules on `.openAI`: no output cap unless the caller sets one, and high effort by default (owner agreed 2026-12-19). The o-series and unnumbered names are unchanged.
+
+### Critical Files for Implementation
+- Sources/LLM/LLM+Conversation.swift
+- Sources/LLM/LLM+Streaming.swift
+- Sources/LLM/OpenAI+StreamingTypes.swift
+- Sources/LLM/OpenAI+ChatCompletion.swift
+- Sources/LLM/LLM+API.swift
+
+## 15. Handoff notes
+
+Context from the planning session that is not stated elsewhere:
+
+- **Why:** callers now pick exact models, so the tiers feel prescriptive. The owner also has a separate voice assistant project that needs light audio testing, so Phase 7 can move earlier.
+- **Operator comes after LLM.** It tracks LLM's `main`, so anything pushed there reaches it at once. Build Operator against the working tree before pushing. The owner is open to moving functionality into it; this plan advises against that.
+- **Adding enum cases:** the owner said consumers do not switch exhaustively, but Operator does (section 1). The owner has been told.
+- **Test consent** covers only the five Mistral assertions (three in `MistralTests.swift`, two in `MistralIntegrationTests.swift`). Any other change to an existing test needs asking first.
+- **Paid tests** are allowed with the keys in `.env` (git-ignored: OpenAI, Anthropic, OpenRouter, Mistral). No cap was given, so keep them small and opt-in, and never print keys.
+- **`scripts/probe-providers.py`** re-checks provider behaviour: `reasoning`, `openai`, `audio`, `anthropic`, `openrouter`, `mistral`. The `reasoning` probe also needs the owner's Qwen server on port 8080.
+- **References:** clone `bensyverson/goodall` and `bensyverson/Operator` into a scratch directory. Anthropic's details are in the `claude-api` skill, `shared/model-migration.md`.
+
+Mistral stream deltas, observed on `mistral-large-latest` and `mistral-5-flash`:
+
+```json
+{"content": [{"type": "thinking", "thinking": [{"type": "text", "text": "The user is asking"}]}]}
+{"content": [{"type": "text", "text": "17 times "}]}
+{"content": "23 equals 391."}
+```
+
+The first line is verbatim. The other two show the shapes: the visible answer starts in array parts and can switch to plain strings partway through, and both must be joined in order.
+
+To reproduce the bug through the library, stream "What is 17*23?" with `.mistral` and `modelType: .flagship`: no text arrives and there is no error. `streamChat` is actor-isolated, so call it with `await`.

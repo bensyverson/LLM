@@ -22,6 +22,13 @@ let anthropic = LLM(provider: .anthropic(apiKey: "sk-ant-..."))
 let local = LLM(provider: .lmStudio)
 ```
 
+A request fails if no data arrives for 120 seconds. Pass `timeout:` to change that,
+for example when a local model needs longer to start replying:
+
+```swift
+let patient = LLM(provider: .lmStudio, timeout: 600)
+```
+
 ### One-shot chat
 
 For a simple prompt/response without maintaining conversation history, use
@@ -84,5 +91,18 @@ See <doc:MultimodalContent> for the full guide on multimodal support.
 ### Choosing a model
 
 LLM uses ``LLM/LLM/ModelType`` (`.fast`, `.standard` or `.flagship`) and ``LLM/LLM/InferenceType``
-(`.direct` or `.reasoning`) to select the right model for each provider. This lets
-you write provider-agnostic code that automatically picks the best model available.
+(`.direct` or `.reasoning`) to select a model for each provider, which lets you write
+provider-agnostic code. The models behind the tiers are frozen: one changes only when its
+model is about to be retired.
+
+To use a newer model, name it exactly:
+
+```swift
+var configuration = LLM.ConversationConfiguration(inference: .reasoning)
+configuration.model = LLM.OpenAICompatibleAPI.ModelName(rawValue: "claude-opus-5-5")
+```
+
+Parameters that newer models reject, such as `temperature`, are left out of the request.
+
+With `.reasoning`, GPT-5 and later OpenAI models use high effort and no output limit unless you set
+`reasoningEffort` or `maxTokens`.

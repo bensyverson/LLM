@@ -366,10 +366,36 @@ public extension LLM.OpenAICompatibleAPI {
             // Decode content: handle string, array, or null
             if let text = try? container.decodeIfPresent(String.self, forKey: .content) {
                 content = [.text(text)]
-            } else if let parts = try? container.decodeIfPresent([OpenAIContentPartWrapper].self, forKey: .content) {
-                content = parts.map(\.part)
+            } else if let pieces = try? container.decodeIfPresent([ReceivedContentPiece].self, forKey: .content) {
+                content = pieces.compactMap(\.part)
+                // Mistral puts its thinking in the content, so move it to where other providers send it
+                let thinking = pieces.compactMap(\.thinking)
+                if reasoning_content == nil, !thinking.isEmpty {
+                    reasoning_content = thinking.joined()
+                }
             } else {
                 content = []
+            }
+        }
+    }
+
+    /// One element of a content array: either thinking or an ordinary part.
+    internal struct ReceivedContentPiece: Decodable {
+        let part: ContentPart?
+        let thinking: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case type, thinking
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            if try container.decode(String.self, forKey: .type) == "thinking" {
+                part = nil
+                thinking = try container.decode(ThinkingText.self, forKey: .thinking).text
+            } else {
+                part = try OpenAIContentPartWrapper(from: decoder).part
+                thinking = nil
             }
         }
     }
@@ -501,6 +527,8 @@ public extension LLM.OpenAICompatibleAPI {
         public struct Content: Friendly {
             public enum ContentType: String, Friendly {
                 case text, thinking, redacted_thinking, tool_use, tool_result
+                /// A block type this version of the library doesn't recognize.
+                case unknown
             }
 
             public var type: ContentType

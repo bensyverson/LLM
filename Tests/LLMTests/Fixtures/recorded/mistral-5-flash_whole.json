@@ -1,0 +1,43 @@
+{
+  "id": "651d04c2f52945acb06e224d8596c809",
+  "created": 1797615936,
+  "model": "mistral-5-flash",
+  "usage": {
+    "prompt_tokens": 22,
+    "total_tokens": 82,
+    "completion_tokens": 60,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 49
+    },
+    "service_tier": "standard"
+  },
+  "object": "chat.completion",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "tool_calls": null,
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": [
+              {
+                "type": "text",
+                "text": "I need respond with simple arithmetic. Should calculate 17*23 = 17*20 +17*3 =340+51=391. Respond concise. Ensure no weird. Could say 17 × 23 = **391**. Done."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "17 × 23 = **391**."
+          }
+        ]
+      }
+    }
+  ]
+}

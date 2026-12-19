@@ -102,13 +102,17 @@ public extension LLM {
             }
 
             /// Whether this model uses Anthropic's adaptive thinking (effort-based) instead of budget_tokens.
+            ///
+            /// True for every Claude model except the older ones that take a token budget.
             public var supportsAdaptiveThinking: Bool {
-                self == .claude47Opus || self == .claude46Opus || self == .claude46Sonnet
+                isClaude && !isLegacyBudgetClaude
             }
 
             /// Whether this model rejects all sampling parameters (temperature, top_p, top_k).
+            ///
+            /// True for every Claude model from Opus 4.7 on.
             public var alwaysSkipSamplingParams: Bool {
-                self == .claude47Opus
+                isClaude && !isLegacySamplingClaude
             }
         }
 
@@ -120,6 +124,9 @@ public extension LLM {
             case badResponse(URLResponse)
             /// The server returned a non-200 HTTP status code.
             case badResponseCode(Int)
+            /// The provider reported an error inside a successful (200) response,
+            /// either in the body or partway through a stream.
+            case providerError(code: String?, message: String)
         }
 
         /// The authentication method used for API requests.

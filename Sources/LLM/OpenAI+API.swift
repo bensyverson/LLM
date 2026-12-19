@@ -16,44 +16,10 @@ public extension LLM.OpenAICompatibleAPI {
     /// - Parameter body: JSON-encoded request body.
     /// - Returns: A tuple of the decoded response and the raw HTTP response (for header inspection).
     /// - Throws: ``OpenAIError/badResponse(_:)`` if the response isn't HTTP,
-    ///   or ``OpenAIError/badResponseCode(_:)`` on non-200 status codes.
+    ///   ``OpenAIError/badResponseCode(_:)`` on non-200 status codes, or
+    ///   ``OpenAIError/providerError(code:message:)`` if a 200 response reports an error.
     func chatCompletion(with body: Data) async throws -> (ChatCompletionResponse, HTTPURLResponse) {
-        let url = baseURL.appending(path: chatEndpoint)
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        for (header, headerValue) in headers ?? [:] {
-            request.addValue(headerValue, forHTTPHeaderField: header)
-        }
-        switch authenticationMethod {
-        case let .bearer(apiKey):
-            request.addValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        case let .xApiKey(apiKey):
-            request.addValue(apiKey, forHTTPHeaderField: "x-api-key")
-        default:
-            break
-        }
-        request.httpBody = body
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw OpenAIError.badResponse(response)
-        }
-        let statusCode = httpResponse.statusCode
-
-        guard statusCode == 200 else {
-            if let errorBody = String(data: data, encoding: .utf8) {
-                FileHandle.standardError.write(Data("[LLM] HTTP \(statusCode): \(errorBody)\n".utf8))
-            }
-            throw OpenAIError.badResponseCode(statusCode)
-        }
-
-        let decoder = JSONDecoder()
-        decoder.dataDecodingStrategy = .base64
-        let decoded = try decoder.decode(ChatCompletionResponse.self, from: data)
-        return (decoded, httpResponse)
+        try await chatCompletion(with: body, timeout: nil)
     }
 
     /// Generates an embedding vector for the given input.
@@ -62,27 +28,7 @@ public extension LLM.OpenAICompatibleAPI {
     /// - Returns: The embedding as an array of floats.
     /// - Throws: ``OpenAIError/noEmbedding`` if the response contains no embedding data.
     func embedding(for body: Data) async throws -> [Float] {
-        let url = baseURL.appending(components: "v1", "embeddings")
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        switch authenticationMethod {
-        case let .bearer(apiKey):
-            request.addValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        case let .xApiKey(apiKey):
-            request.addValue(apiKey, forHTTPHeaderField: "x-api-key")
-        default:
-            break
-        }
-        request.httpBody = body
-
-        let (data, _) = try await URLSession.shared.data(for: request)
-        let response = try JSONDecoder().decode(EmbeddingList.self, from: data)
-        guard let embedding = response.data.first?.embedding else {
-            throw OpenAIError.noEmbedding
-        }
-        return embedding
+        try await embedding(for: body, timeout: nil)
     }
 
     /// Builds a one-shot chat completion request with a system message and user prompt.
@@ -104,5 +50,52 @@ public extension LLM.OpenAICompatibleAPI {
                 ChatMessage(content: prompt, role: .user),
             ],
         )
+    }
+}
+
+// MARK: - Implementation
+
+extension LLM.OpenAICompatibleAPI {
+    func chatCompletion(with body: Data, timeout: TimeInterval?) async throws -> (ChatCompletionResponse, HTTPURLResponse) {
+        let request = urlRequest(path: chatEndpoint, body: body, timeout: timeout)
+        let (data, response) = try await URLSession.shared.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw OpenAIError.badResponse(response)
+        }
+        let statusCode = httpResponse.statusCode
+
+        guard statusCode == 200 else {
+            if let errorBody = String(data: data, encoding: .utf8) {
+                FileHandle.standardError.write(Data("[LLM] HTTP \(statusCode): \(errorBody)\n".utf8))
+            }
+            throw OpenAIError.badResponseCode(statusCode)
+        }
+
+        if let error = ProviderErrorBody.find(in: data) {
+            throw error.asOpenAIError
+        }
+
+        let decoder = JSONDecoder()
+        decoder.dataDecodingStrategy = .base64
+        let decoded = try decoder.decode(ChatCompletionResponse.self, from: data)
+        // Decoding tolerates missing fields, so make sure this was a completion at all.
+        guard decoded.choices != nil || decoded.content != nil else {
+            throw DecodingError.dataCorrupted(DecodingError.Context(
+                codingPath: [],
+                debugDescription: "The response has neither choices nor content",
+            ))
+        }
+        return (decoded, httpResponse)
+    }
+
+    func embedding(for body: Data, timeout: TimeInterval?) async throws -> [Float] {
+        let request = urlRequest(path: "v1/embeddings", body: body, timeout: timeout)
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let response = try JSONDecoder().decode(EmbeddingList.self, from: data)
+        guard let embedding = response.data.first?.embedding else {
+            throw OpenAIError.noEmbedding
+        }
+        return embedding
     }
 }

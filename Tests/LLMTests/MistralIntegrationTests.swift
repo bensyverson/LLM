@@ -103,14 +103,14 @@ import Testing
         // Verify the request is properly configured for Mistral
         #expect(request.useMistralFormat == true, "Should use Mistral format")
         #expect(request.useAnthropicToolFormat == false, "Should not use Anthropic format")
-        #expect(request.model == .mistralSmall, "Should use Mistral small model by default")
+        #expect(request.model.rawValue == "mistral-small-2603", "Should use Mistral small model by default")
 
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         let data = try encoder.encode(request)
         let jsonString = String(data: data, encoding: .utf8)
 
-        #expect(jsonString?.contains("\"model\":\"mistral-small-latest\"") == true, "Should include Mistral model")
+        #expect(jsonString?.contains("\"model\":\"mistral-small-2603\"") == true, "Should include Mistral model")
         print("Mistral request encoding test passed")
     #endif
 }

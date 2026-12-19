@@ -1,0 +1,26 @@
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"V"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstu"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"ibe will respond with"}]}]},"finish_reason":null}],"p":"abcde"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" simple arithmetic 17*23 = 391. Should"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz01234567"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" be concise. Could show 17*20"}]}]},"finish_reason":null}],"p":"abcdefg"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"=340 +17*3=51"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz01"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" total391. User asks what is. Just"}]}]},"finish_reason":null}],"p":"abcdefghij"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" respond 391. Ensure no trick. "}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz01"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"17*23 = 391 indeed ("}]}]},"finish_reason":null}],"p":"a"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"17*20=340, 51"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopq"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":", sum391). Respond."}]},{"type":"text","text":"17"}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz01234"}
+
+data: {"id":"d3e3727fda984439aa4180d08506dd8c","object":"chat.completion.chunk","created":1797615937,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":" × 23 = **391**."},"finish_reason":"stop"}],"usage":{"prompt_tokens":22,"total_tokens":106,"completion_tokens":84,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":73},"service_tier":"standard"},"p":"abcdefghijkl"}
+
+data: [DONE]
+

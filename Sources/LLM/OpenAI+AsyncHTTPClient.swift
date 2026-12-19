@@ -103,6 +103,17 @@
             SSEParser<ByteBufferLineSequence<HTTPClientResponse.Body>>,
             LLM.RateLimitInfo?,
         ) {
+            try await streamingChatCompletionLinux(with: body, provider: provider, timeout: nil)
+        }
+
+        internal func streamingChatCompletionLinux(
+            with body: Data,
+            provider: LLM.Provider,
+            timeout: TimeInterval?,
+        ) async throws -> (
+            SSEParser<ByteBufferLineSequence<HTTPClientResponse.Body>>,
+            LLM.RateLimitInfo?,
+        ) {
             let url = baseURL.appending(path: chatEndpoint).absoluteString
 
             var request = HTTPClientRequest(url: url)
@@ -121,7 +132,10 @@
             }
             request.body = .bytes(ByteBuffer(data: body))
 
-            let response = try await HTTPClient.shared.execute(request, timeout: .seconds(300))
+            // This limit covers the whole stream, unlike URLRequest's, so a short one would cut
+            // off long replies. Only a longer one is honoured, up to a day.
+            let totalTimeout = Int64(min(max(timeout ?? 300, 300), 86400))
+            let response = try await HTTPClient.shared.execute(request, timeout: .seconds(totalTimeout))
 
             guard response.status == .ok else {
                 // Collect error body
