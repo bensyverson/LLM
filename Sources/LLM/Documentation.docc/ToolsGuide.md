@@ -63,7 +63,8 @@ field for it.
 - `LLM.OpenAICompatibleAPI.ToolChoice.none`: the model mustn't call any. Write it in full, because a bare `.none` means
   `nil`, so nothing would be sent.
 
-Some models refuse to be told which tool to call, and say so in an ``LLM/LLM/APIError``.
+Some models, such as Claude Opus 5.5, refuse to be made to call a tool, whether with `.required` or `.tool(name:)`. You
+get an ``LLM/LLM/APIError`` that says so.
 
 ### Images in tool results
 

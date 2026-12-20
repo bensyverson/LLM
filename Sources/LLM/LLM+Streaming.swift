@@ -114,10 +114,12 @@ extension LLM {
         // Pre-process: non-vision fallback and image resizing
         let model = conversation.configuration.model ?? provider.tierModel(conversation.configuration.modelType)
         let hasMedia = conversation.messages.contains { $0.hasMedia }
+        var mediaWarnings: [String] = []
         var effectiveConversation = conversation
 
         if hasMedia, model.supportsVision == false {
             effectiveConversation = try await strippingMedia(conversation, using: imageDescriber)
+            mediaWarnings.append(Self.mediaWarning(for: model))
         } else if hasMedia, let maxEdge = model.maxImageLongEdge, let resizer = imageResizer {
             effectiveConversation = try await resizingImages(in: effectiveConversation, maxLongEdge: maxEdge, using: resizer)
         }
@@ -128,7 +130,7 @@ extension LLM {
             let (response, warnings) = try await streamThroughResponses(
                 request, inference: conversation.configuration.inference, continuation: continuation,
             )
-            finish(with: response, to: conversation, warnings: warnings, continuation: continuation)
+            finish(with: response, to: conversation, warnings: mediaWarnings + warnings, continuation: continuation)
             return
         }
         request.stream = true
@@ -151,7 +153,7 @@ extension LLM {
             }
             try await processStream(
                 parser: parser, isAnthropic: isAnthropic,
-                continuation: continuation, conversation: conversation,
+                continuation: continuation, conversation: conversation, warnings: mediaWarnings,
             )
         #else
             let (bytes, httpResponse) = try await api.openStream(with: jsonData, timeout: timeout)
@@ -164,7 +166,7 @@ extension LLM {
             }
             try await processStream(
                 parser: parser, isAnthropic: isAnthropic,
-                continuation: continuation, conversation: conversation,
+                continuation: continuation, conversation: conversation, warnings: mediaWarnings,
             )
         #endif
     }
@@ -178,9 +180,10 @@ extension LLM {
         isAnthropic: Bool,
         continuation: AsyncThrowingStream<StreamEvent, Error>.Continuation,
         conversation: Conversation,
+        warnings: [String],
     ) async throws where Lines.Element == String {
         var accumulator = OpenAICompatibleAPI.StreamAccumulator()
-        var warnings: [String] = []
+        var warnings = warnings
         var isFinished = false
         let parser = OpenAICompatibleAPI.SSEParser(lines: OpenAICompatibleAPI.ErrorBodyLines(lines: parser.lines), includesDone: true)
 

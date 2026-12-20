@@ -21,7 +21,7 @@ image appears in multiple conversation turns.
 You can provide a custom resizer:
 
 ```swift
-llm.imageResizer = { data, mediaType, targetSize in
+await llm.setImageResizer { data, mediaType, targetSize in
     // Your custom resize logic
     return resizedData
 }
@@ -49,11 +49,11 @@ for warning in result.warnings {
 
 ### Image descriptions
 
-Set ``LLM/LLM/imageDescriber`` to automatically generate text descriptions for images
+Call ``LLM/LLM/setImageDescriber(_:)`` to automatically generate text descriptions for images
 that don't already have one. This is called during media stripping for non-vision models:
 
 ```swift
-llm.imageDescriber = { imageData, mediaType in
+await llm.setImageDescriber { imageData, mediaType in
     // Call a vision model to describe the image
     return "A photo of a sunset"
 }
@@ -65,6 +65,8 @@ Images with an existing `description` parameter skip the describer.
 
 ### Properties
 
+- ``LLM/LLM/setImageResizer(_:)``
+- ``LLM/LLM/setImageDescriber(_:)``
 - ``LLM/LLM/imageResizer``
 - ``LLM/LLM/imageDescriber``
 

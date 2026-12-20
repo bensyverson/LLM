@@ -102,7 +102,7 @@ public extension LLM {
 
         if hasMedia, model.supportsVision == false {
             effectiveConversation = try await strippingMedia(conversation, using: imageDescriber)
-            warnings.append("Images were converted to text descriptions because \(model.rawValue) does not support vision.")
+            warnings.append(Self.mediaWarning(for: model))
         } else if hasMedia, let maxEdge = model.maxImageLongEdge, let resizer = imageResizer {
             effectiveConversation = try await resizingImages(in: effectiveConversation, maxLongEdge: maxEdge, using: resizer)
         }
@@ -132,6 +132,11 @@ public extension LLM {
             throw LLMError.parseResponse(response)
         }
         return Self.conversationResponse(from: response, to: conversation, warnings: warnings)
+    }
+
+    /// What a reply says when its request went out with text in place of images.
+    internal static func mediaWarning(for model: OpenAICompatibleAPI.ModelName) -> String {
+        "Images were converted to text descriptions because \(model.rawValue) does not support vision."
     }
 
     /// Reads a raw response and appends it to the conversation it answers.

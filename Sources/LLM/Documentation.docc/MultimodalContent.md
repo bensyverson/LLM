@@ -31,8 +31,8 @@ let message = LLM.Message.user([
 
 ### Find out what a model takes
 
-Nothing is left out or replaced for you: a model that can't take an image or a PDF refuses the request. To know
-beforehand, ask:
+The library leaves nothing out and replaces nothing. If a model can't take what you send, expect an
+``LLM/LLM/APIError``, except that OpenRouter and Mistral read PDFs for models that can't. To know beforehand, ask:
 
 ```swift
 let info = try await llm.modelInfo(for: "mistral-5-flash")

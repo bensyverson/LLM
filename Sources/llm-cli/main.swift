@@ -16,8 +16,8 @@ Options:
   --max-tokens <n>     The most tokens to write, reasoning included
   --temperature <n>    How varied the reply should be. Many current models refuse it
   --no-cache           Don't ask for prompt caching
-  --cache-ttl <ttl>    How long to cache the prompt: 5m or 1h
-  --raw-request        Print the request's JSON body first
+  --cache-ttl <ttl>    How long to cache the prompt: 5m or 1h. Claude only
+  --raw-request        Print the request's JSON body first, without the settings for streaming
   --json               Print the whole reply as JSON, and nothing else
   --help               Print this
 
@@ -47,6 +47,7 @@ let valueOptions: Set = [
     "provider", "model", "message", "system", "effort", "max-tokens", "temperature", "cache-ttl",
 ]
 let switches: Set = ["no-cache", "raw-request", "json", "help"]
+let options = Set(valueOptions.union(switches).map { "--" + $0 })
 /// Options this tool had when it picked models by tier, and what to use now.
 let retired = [
     "tier": "Name a model with --model",
@@ -64,8 +65,9 @@ while let argument = remaining.popFirst() {
     if switches.contains(name) {
         flags.insert(name)
     } else if valueOptions.contains(name) {
-        guard let value = remaining.popFirst() else { fail("\(argument) needs a value.", .usage) }
-        values[name] = value
+        // An option in a value's place means that the value was forgotten.
+        guard let value = remaining.popFirst(), !options.contains(value) else { fail("\(argument) needs a value.", .usage) }
+        guard values.updateValue(value, forKey: name) == nil else { fail("\(argument) was given twice.", .usage) }
     } else if let replacement = retired[name] {
         fail("\(argument) is gone. \(replacement).", .usage)
     } else {
@@ -81,7 +83,9 @@ if flags.contains("help") || CommandLine.arguments.count == 1 {
 @MainActor
 func number<Number: LosslessStringConvertible>(_ name: String) -> Number? {
     guard let text = values[name] else { return nil }
-    guard let number = Number(text) else { fail("--\(name) takes a number, not '\(text)'.", .usage) }
+    guard let number = Number(text) else {
+        fail("--\(name) takes a \(Number.self == Int.self ? "whole number" : "number"), not '\(text)'.", .usage)
+    }
     return number
 }
 
@@ -132,6 +136,14 @@ func printSection(_ title: String, _ body: String) {
 }
 
 do {
+    if cacheTTL != nil {
+        var uncached = request
+        uncached.caching = .off
+        if try LLM.body(for: request, provider: provider) == LLM.body(for: uncached, provider: provider) {
+            fail("--cache-ttl has no effect here. It needs a Claude model, and caching left on.", .usage)
+        }
+    }
+
     if flags.contains("raw-request") {
         let body = try JSONDecoder().decode(JSONValue.self, from: LLM.body(for: request, provider: provider))
         // With --json, standard output holds the reply alone.

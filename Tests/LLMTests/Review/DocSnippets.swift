@@ -195,6 +195,12 @@ private func originalCallSites(llm: LLM, parts: [LLM.OpenAICompatibleAPI.Content
     result = try await llm.chat(conversation: result.conversation)
     _ = result.conversation.request(for: .openAI(apiKey: "k"))
     _ = LLM.Provider.openAI(apiKey: "k").model(type: .fast, inference: .direct)
+    _ = LLM.OpenAICompatibleAPI.oneShot(systemMessage: "Be brief.", prompt: "Name a river.")
+    _ = try await LLM.OpenAICompatibleAPI.openAI(apiKey: "k").chatCompletion(with: Data())
+
+    // ImageHandling.md
+    await llm.setImageResizer { data, _, _ in data }
+    await llm.setImageDescriber { _, _ in "A photo of a sunset" }
 
     for try await event in await llm.streamChat(conversation: result.conversation) {
         switch event {

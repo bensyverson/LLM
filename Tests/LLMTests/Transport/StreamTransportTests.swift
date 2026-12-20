@@ -52,6 +52,22 @@
             #expect(result.events == ["thinking", "text", "completed"])
         }
 
+        // MARK: - Images
+
+        @Test func `streaming says so when images became text, as a whole reply does`() async throws {
+            var conversation = LLM.Conversation(systemPrompt: "S").addingUserMessage([
+                .text("What is this?"), .image(data: Data([0xFF, 0xD8]), mediaType: "image/jpeg"),
+            ])
+            conversation.configuration.model = .gpt35turbo
+            let server = StubServer(chunks: [chunk(#"{"content":"A cat"}"#), "data: [DONE]\n\n"])
+            let result = try await record(
+                LLM(provider: .other(server.url, apiKey: nil)).original.streamChat(conversation: conversation),
+            )
+            #expect(result.completed?.warnings == [
+                "Images were converted to text descriptions because gpt-3.5-turbo does not support vision.",
+            ])
+        }
+
         // MARK: - Unknown shapes
 
         @Test func `an unrecognized content part warns and keeps the rest`() async throws {

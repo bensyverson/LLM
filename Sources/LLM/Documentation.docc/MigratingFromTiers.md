@@ -6,9 +6,9 @@ Replace model tiers, conversations and stream events with requests that name an 
 
 The original API still works, and you can move one call at a time. Both use the same ``LLM/LLM`` instance.
 
-The compiler warns where you send something with the original API, build a body with `request(for:)`, or pick a model by
-tier. The types themselves, such as ``LLM/LLM/Conversation``, don't give warnings, so you can still decode what you have
-stored and convert it.
+The compiler warns where you call one of the original methods in the table below, build a body with `request(for:)`, look
+up a tier's model with `model(type:inference:)`, or use `oneShot` or `chatCompletion(with:)` underneath them. The types themselves, such as ``LLM/LLM/Conversation``, don't give
+warnings, so you can still decode what you have stored and convert it. Setting a `modelType` gives none either.
 
 Moving gets you:
 
@@ -161,7 +161,7 @@ The original API adjusts some requests on the way out:
 - Parameters that newer models reject, such as `temperature`, are left out.
 - With `.reasoning`, GPT-5 and later OpenAI models use high effort and no output limit unless you set
   `reasoningEffort` or `maxTokens`.
-- PDFs reach Anthropic only. Elsewhere, a text placeholder replaces them, and images in tool results.
+- PDFs reach Anthropic only. Elsewhere, a text placeholder replaces them.
 - Images are resized, or described in text. See <doc:ImageHandling>.
 
 OpenAI requests that carry tools and name GPT-5 or later go to the Responses API, because those models refuse tools on

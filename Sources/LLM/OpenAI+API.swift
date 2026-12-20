@@ -19,6 +19,7 @@ public extension LLM.OpenAICompatibleAPI {
     ///   ``OpenAIError/badResponseCode(_:)`` on non-200 status codes, or
     ///   ``OpenAIError/providerError(code:message:)`` if a 200 response reports an error,
     ///   or the server redirects to another one.
+    @available(*, deprecated, message: "Use LLM.send(_:) instead. Request.extraBody holds anything it doesn't cover.")
     func chatCompletion(with body: Data) async throws -> (ChatCompletionResponse, HTTPURLResponse) {
         try await chatCompletion(with: body, timeout: nil)
     }
@@ -41,6 +42,7 @@ public extension LLM.OpenAICompatibleAPI {
     ///   - systemMessage: The system message content.
     ///   - prompt: The user prompt.
     /// - Returns: A configured ``ChatCompletion`` ready to encode and send.
+    @available(*, deprecated, message: "Use LLM.Request with an exact model instead.")
     static func oneShot(
         model: ModelName = .gpt4oMini,
         systemMessage: String,
