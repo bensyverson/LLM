@@ -1,0 +1,15 @@
+sources:
+  - name: agents-md
+    git: https://github.com/bensyverson/agents-md
+    ref: 33011f0ff6f80d41c26509f66fecb72a8d18c94c
+modules:
+  - core
+  - principles
+  - docs
+  - evidence
+  - jobs
+  - planning
+  - delegation
+  - harness
+  - review
+  - subagent

@@ -14,7 +14,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 work="$root/.build/linux-check"
 mkdir -p "$work"
-rsync -a --delete --exclude .build --exclude .git --exclude .env --exclude Package.resolved "$root/" "$work/"
+rsync -a --delete --exclude .build --exclude .git --exclude .claude --exclude .env --exclude Package.resolved "$root/" "$work/"
 
 container system status >/dev/null 2>&1 || container system start --enable-kernel-install
 live=""
