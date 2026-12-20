@@ -70,7 +70,8 @@ OpenAI takes text, an object, or an array of objects. Anything else is an ``LLM/
 | `.openRouter` | System One. [Decision models](https://openrouter.ai/api/v1/models?output_modalities=decisions) are missing from ``LLM/LLM/models()`` |
 | `.openAI` | Decisions, with `gpt-6-luna` |
 | `.lmStudio`, `.localhost`, `.other` | System One, if the server has it |
-| `.anthropic`, `.mistral` | None |
+| `.mistral` | None so far. The request is tried as System One, so you get Mistral's own error |
+| `.anthropic` | None: an ``LLM/LLM/APIError`` of kind `unsupported`, before anything is sent |
 
 ### When something goes wrong
 
