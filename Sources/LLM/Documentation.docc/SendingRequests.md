@@ -42,6 +42,40 @@ For anything the library doesn't cover, put it in ``LLM/LLM/Request/extraBody``:
 request.extraBody["service_tier"] = .string("flex")
 ```
 
+### Finding out what a model accepts
+
+``LLM/LLM/models()`` lists what a provider offers, and ``LLM/LLM/modelInfo(for:)`` looks up one model:
+
+```swift
+let info = try await llm.modelInfo(for: "mistral-5-flash")
+info.facts.efforts        // [.low, .high, .max]
+info.facts.imageInput     // true
+info.facts.contextWindow  // 1048576
+```
+
+Pass the facts along, and a request that the model can't take fails before it is sent:
+
+```swift
+let request = LLM.Request(model: info.id, user: "Hello!", effort: .medium, facts: info.facts)
+try await llm.send(request)  // "mistral-5-flash accepts effort low, high or max, not medium."
+```
+
+This matters most on OpenRouter, which quietly ignores or replaces settings a model doesn't take.
+
+A fact that is `nil` is unknown, and rules nothing out. Providers differ in how much they say:
+
+| Provider | Efforts | Images | PDFs | Tools | Sampling | Context | Output limit | Deprecated |
+|---|---|---|---|---|---|---|---|---|
+| `.anthropic` | Yes | Yes | Yes | | | Yes | Yes | Yes |
+| `.openRouter` | Most models | Yes | If the model reads them itself | Yes | Yes | Yes | Yes | Yes |
+| `.mistral` | Yes | Yes | | Yes | | Yes | | Yes |
+| `.openAI` | | | | | | | | Yes |
+| Local servers | If listed | If listed | If listed | | | If listed | | |
+
+Facts are yours to keep or correct: set one to `nil` to stop it from being checked. The library asks for them only
+when you do, so look them up once and reuse them, and again when you change models. Sizes such as
+``LLM/LLM/ModelFacts/contextWindow`` are for you to read, and aren't checked.
+
 ### Streaming
 
 ``LLM/LLM/stream(_:)`` passes on text, reasoning and tool calls as they arrive, then the complete reply:
@@ -164,6 +198,13 @@ The library never retries by itself. A model that declines to answer isn't an er
 - ``LLM/LLM/Effort``
 - ``LLM/LLM/Wire``
 - ``LLM/LLM/Opaque``
+
+### Models
+
+- ``LLM/LLM/models()``
+- ``LLM/LLM/modelInfo(for:)``
+- ``LLM/LLM/ModelInfo``
+- ``LLM/LLM/ModelFacts``
 
 ### Replies
 

@@ -56,8 +56,27 @@ struct PublicSurfaceTests {
         #expect(LLM.Effort(rawValue: "turbo").rawValue == "turbo")
     }
 
+    @Test func `facts can be written and corrected by hand`() throws {
+        var info = LLM.ModelInfo(
+            id: "m", displayName: "M",
+            facts: LLM.ModelFacts(
+                efforts: [.low], imageInput: true, pdfInput: true, audioInput: true, audioOutput: true, tools: true,
+                forcedToolChoice: true, sampling: true, contextWindow: 1, maxOutputTokens: 1,
+            ),
+            isDeprecated: true,
+        )
+        info.facts.efforts = nil
+        let request = LLM.Request(model: info.id, user: "Hi", facts: info.facts)
+        #expect(request.facts == info.facts)
+        #expect(LLM.Request(model: info.id, messages: [], facts: info.facts).facts == info.facts)
+        #expect(try JSONDecoder().decode(LLM.ModelInfo.self, from: JSONEncoder().encode(info)) == info)
+    }
+
     /// Compiles the shapes a caller writes; nothing is sent.
     private func callSites(_ llm: LLM) async throws {
+        let names = try await llm.models().map(\.id)
+        let info = try await llm.modelInfo(for: names[0])
+        _ = try await llm.send(.init(model: info.id, user: "Hi", effort: info.facts.efforts?.last, facts: info.facts))
         let reply = try await llm.send(.init(model: "m", user: "Hi", effort: .low))
         _ = reply.text
         for try await event in llm.stream(.init(model: "m", messages: [reply.message])) {

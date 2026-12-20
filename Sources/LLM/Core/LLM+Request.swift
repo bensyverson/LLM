@@ -51,8 +51,9 @@ public extension LLM {
         public var reasoningDisplay: ReasoningDisplay
         /// The most tokens the model may write, its reasoning included.
         ///
-        /// Anthropic requires a limit, so there `nil` means the model's documented maximum if the
-        /// library knows it, 64,000 for other current Claude models, and 16,384 for older or unknown ones.
+        /// Anthropic requires a limit, so there `nil` means the maximum given by ``facts``. Without those, it
+        /// means the model's documented maximum if the library knows it, 64,000 for other current Claude
+        /// models, and 16,384 for older or unknown ones.
         public var maxOutputTokens: Int?
         /// How varied the output should be. Many current models refuse it.
         public var temperature: Double?
@@ -66,6 +67,11 @@ public extension LLM {
         ///
         /// Set this for a local server or gateway that offers more than Chat Completions.
         public var wire: Wire?
+        /// What the model accepts, if you know. A request that asks for more fails before it is sent.
+        ///
+        /// Get them from ``LLM/modelInfo(for:)``, and again whenever you change ``model``. Leave this `nil`,
+        /// as it is to begin with, to let the provider judge. ``extraBody`` isn't checked.
+        public var facts: ModelFacts?
         /// Members added to the body as they are, replacing any the library would send.
         public var extraBody: [String: JSONValue]
 
@@ -85,6 +91,7 @@ public extension LLM {
             stopSequences: [String] = [],
             caching: Caching = .automatic(),
             wire: Wire? = nil,
+            facts: ModelFacts? = nil,
             extraBody: [String: JSONValue] = [:],
         ) {
             self.model = model
@@ -101,6 +108,7 @@ public extension LLM {
             self.stopSequences = stopSequences
             self.caching = caching
             self.wire = wire
+            self.facts = facts
             self.extraBody = extraBody
         }
 
@@ -120,13 +128,14 @@ public extension LLM {
             stopSequences: [String] = [],
             caching: Caching = .automatic(),
             wire: Wire? = nil,
+            facts: ModelFacts? = nil,
             extraBody: [String: JSONValue] = [:],
         ) {
             self.init(
                 model: model, system: system, messages: [.user(user)], tools: tools, toolChoice: toolChoice,
                 parallelToolCalls: parallelToolCalls, effort: effort, reasoningDisplay: reasoningDisplay,
                 maxOutputTokens: maxOutputTokens, temperature: temperature, topP: topP, stopSequences: stopSequences,
-                caching: caching, wire: wire, extraBody: extraBody,
+                caching: caching, wire: wire, facts: facts, extraBody: extraBody,
             )
         }
 

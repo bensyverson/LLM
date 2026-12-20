@@ -17,7 +17,7 @@ enum MessagesCoder: WireCoder {
         var body: [String: JSONValue] = try [
             "model": .string(request.model.rawValue),
             // Required by the API, unlike everywhere else.
-            "max_tokens": .integer(request.maxOutputTokens ?? defaultOutputLimit(request.model)),
+            "max_tokens": .integer(request.maxOutputTokens ?? request.facts?.maxOutputTokens ?? defaultOutputLimit(request.model)),
             "messages": .array(request.messages.compactMap(message)),
         ]
 

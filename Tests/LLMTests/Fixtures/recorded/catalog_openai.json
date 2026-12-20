@@ -1,0 +1,26 @@
+{
+ "object": "list",
+ "data": [
+  {
+   "id": "gpt-5.5",
+   "object": "model",
+   "created": 1776824847,
+   "owned_by": "system",
+   "shutdown_date": null
+  },
+  {
+   "id": "gpt-6-luna",
+   "object": "model",
+   "created": 1789406102,
+   "owned_by": "system",
+   "shutdown_date": null
+  },
+  {
+   "id": "gpt-4o-2024-11-20",
+   "object": "model",
+   "created": 1739331543,
+   "owned_by": "system",
+   "shutdown_date": "2027-01-14"
+  }
+ ]
+}

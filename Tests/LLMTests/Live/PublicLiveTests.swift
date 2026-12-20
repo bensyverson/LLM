@@ -132,6 +132,26 @@ struct PublicLiveTests {
     }
 
     @Test(arguments: Live.available)
+    private func `the catalog knows the model, and its facts let a request through`(live: Live) async throws {
+        let llm = try LLM(provider: #require(live.provider))
+        #expect(try await llm.models().contains { $0.id == live.model })
+        let info = try await llm.modelInfo(for: live.model)
+        #expect(info.id == live.model)
+        print("[live] \(live) \(info)")
+        let response = try await llm.send(LLM.Request(
+            model: live.model, user: "Say hi.", effort: info.facts.efforts?.first, maxOutputTokens: 2000, facts: info.facts,
+        ))
+        #expect(response.text?.isEmpty == false)
+
+        do {
+            _ = try await llm.modelInfo(for: "no-such-model-1")
+            Issue.record("It was found")
+        } catch let error as LLM.APIError {
+            #expect(error.kind == .notFound)
+        }
+    }
+
+    @Test(arguments: Live.available)
     private func `an unknown model is reported in the provider's words`(live: Live) async throws {
         let llm = try LLM(provider: #require(live.provider))
         do {

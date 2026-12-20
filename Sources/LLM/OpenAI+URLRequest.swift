@@ -2,7 +2,7 @@
 //  OpenAI+URLRequest.swift
 //  LLM
 //
-//  Builds the HTTP request shared by the chat, streaming and embedding calls.
+//  Builds the HTTP request shared by the chat, streaming, embedding and catalog calls.
 //
 
 import Foundation
@@ -16,12 +16,24 @@ extension LLM.OpenAICompatibleAPI {
     /// - Parameter timeout: How long to wait without receiving any data, in seconds.
     ///   `nil` keeps Foundation's default of 60 seconds.
     func urlRequest(path: String, body: Data, timeout: TimeInterval?) -> URLRequest {
-        var request = URLRequest(url: baseURL.appending(path: path))
+        var request = authenticated(baseURL.appending(path: path), timeout: timeout)
         request.httpMethod = "POST"
+        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        return request
+    }
+
+    /// Builds an authenticated `GET` request. The timeout works as it does for a `POST`.
+    func urlRequest(path: String, query: [URLQueryItem], timeout: TimeInterval?) -> URLRequest {
+        let url = baseURL.appending(path: path)
+        return authenticated(query.isEmpty ? url : url.appending(queryItems: query), timeout: timeout)
+    }
+
+    private func authenticated(_ url: URL, timeout: TimeInterval?) -> URLRequest {
+        var request = URLRequest(url: url)
         if let timeout {
             request.timeoutInterval = timeout
         }
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         for (header, headerValue) in headers ?? [:] {
             request.addValue(headerValue, forHTTPHeaderField: header)
         }
@@ -33,7 +45,6 @@ extension LLM.OpenAICompatibleAPI {
         case .none:
             break
         }
-        request.httpBody = body
         return request
     }
 }

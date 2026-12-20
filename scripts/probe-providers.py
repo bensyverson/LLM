@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probe live provider behaviour that LLM's request shaping depends on.
 
-Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages|chat|media ...]
+Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages|chat|media|catalog|understated ...]
 
 --save also writes each successful raw response to Tests/LLMTests/Fixtures/recorded,
 for use as a test fixture. Only response bodies are saved, never headers or keys.
@@ -11,6 +11,9 @@ for use as a test fixture. Only response bodies are saved, never headers or keys
 of a replayed tool input matters to the thinking blocks that follow it.
 `chat` does the same on Chat Completions: OpenRouter, Mistral and the local server.
 `media` asks the same providers which shapes of image, PDF and tool result they accept.
+`catalog` records a few entries of each provider's model list (free).
+`understated` tries things those lists leave out, since a fact read from a list mustn't
+refuse a request that works.
 
 Models run in parallel, at most 8 at a time; each model's probes run in order.
 
@@ -476,6 +479,48 @@ def media(model):
                lambda b: repr(b["choices"][0]["message"]["content"])[:150], keep=False)
 
 
+CATALOGS = {
+    "anthropic": ("https://api.anthropic.com/v1/models?limit=1000", lambda: {"x-api-key": KEYS["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"},
+                  ["claude-opus-5-5", "claude-haiku-5-5", "claude-sonnet-4-6", "claude-opus-4-5-20251101", "claude-haiku-4-5-20251001"]),
+    "mistral": ("https://api.mistral.ai/v1/models", lambda: {"authorization": "Bearer " + KEYS["MISTRAL_API_KEY"]},
+                ["mistral-5-flash", "mistral-large-2512", "mistral-small-2603", "codestral-2508", "voxtral-small-2507", "voxtral-mini-2602"]),
+    "openrouter": ("https://openrouter.ai/api/v1/models", lambda: {"authorization": "Bearer " + KEYS["OPENROUTER_API_KEY"]},
+                   ["google/gemini-4-argon", "google/gemini-3.7-flash", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-4.5",
+                    "openai/gpt-6-luna", "mistralai/mistral-5-flash", "mistralai/mistral-small-24b-instruct-2501"]),
+    "openai": ("https://api.openai.com/v1/models", lambda: {"authorization": "Bearer " + KEYS["OPENAI_API_KEY"]},
+               ["gpt-6-luna", "gpt-5.5", "gpt-4o-2024-11-20"]),
+    "local": ("http://localhost:8080/v1/models", dict, None),
+}
+
+
+def catalog(name):
+    """Record chosen entries of a model list, without the bulky members the library doesn't read."""
+    url, headers, keep = CATALOGS[name]
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers()), timeout=60) as r:
+        listing = json.load(r)
+    total = len(listing["data"])
+    listing["data"] = [{k: v for k, v in m.items() if k not in ("benchmarks", "pricing", "description")}
+                       for m in listing["data"] if keep is None or m["id"] in keep]
+    missing = set(keep or []) - {m["id"] for m in listing["data"]}
+    emit(f"{total} models, kept {len(listing['data'])}" + (f", MISSING {sorted(missing)}" if missing else ""))
+    save(f"catalog_{name}.json", json.dumps(listing, indent=1, ensure_ascii=False).encode())
+
+
+def understated(model):
+    """Things the model's catalog entry leaves out. A 200 means the library mustn't refuse them."""
+    import base64
+    url, h, _ = chat_endpoint(model)
+    key = (lambda e: {"reasoning": {"effort": e}}) if "/" in model else (lambda e: {"reasoning_effort": e})
+    document = base64.b64encode(pdf("The code word is marmalade.")).decode()
+    file = [{"type": "file", "file": {"filename": "a.pdf", "file_data": "data:application/pdf;base64," + document}},
+            {"type": "text", "text": "What is the code word? One word."}]
+    for name, content, extra in [("effort none", "Say hi.", key("none")), ("effort minimal", "Say hi.", key("minimal")),
+                                 ("effort max", "Say hi.", key("max")), ("temperature", "Say hi.", {"temperature": 0.5}),
+                                 ("pdf", file, {})]:
+        report(f"understated {model} {name}", *post(url, h, {"model": model, "max_tokens": 1000,
+               "messages": [{"role": "user", "content": content}], **extra}), chat_summary, keep=False)
+
+
 PROBES = {
     "reasoning": (reasoning, ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna",
                               "qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5"]),
@@ -488,6 +533,9 @@ PROBES = {
     "responses": (responses, ["gpt-5.5", "gpt-6.3-astra"]),
     "chat": (chat, ["google/gemini-4-argon", "anthropic/claude-sonnet-5.5", "mistral-5-flash", "qwen4-35b-a3b"]),
     "media": (media, ["qwen4-35b-a3b", "google/gemini-4-argon", "mistral-5-flash"]),
+    "catalog": (catalog, list(CATALOGS)),
+    "understated": (understated, ["qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5",
+                                  "mistralai/mistral-small-24b-instruct-2501"]),
     "streams": (streams, ["mistral-large-4", "mistral-5-flash"]),
 }
 

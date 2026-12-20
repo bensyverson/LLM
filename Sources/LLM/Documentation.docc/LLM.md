@@ -35,6 +35,8 @@ management so you can focus on building your application.
 - ``LLM/LLM/Provider``
 - ``LLM/LLM/send(_:)``
 - ``LLM/LLM/stream(_:)``
+- ``LLM/LLM/models()``
+- ``LLM/LLM/modelInfo(for:)``
 
 ### Chat and Conversations
 

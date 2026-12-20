@@ -8,8 +8,8 @@ import Foundation
 public extension LLM {
     /// A failed request, in the provider's own words where it gave any.
     ///
-    /// ``send(_:)`` and ``stream(_:)`` report every failure this way, apart from
-    /// cancellation, which is a `CancellationError`.
+    /// ``send(_:)``, ``stream(_:)``, ``models()`` and ``modelInfo(for:)`` report every failure this way,
+    /// apart from cancellation, which is a `CancellationError`.
     struct APIError: Error, Friendly {
         /// What went wrong, in terms that don't depend on the provider.
         public enum Kind: String, Friendly {
@@ -23,7 +23,7 @@ public extension LLM {
             case invalidRequest
             /// The conversation is too long for the model.
             case contextLength
-            /// The API has no way to do this. Nothing was sent.
+            /// The API has no way to do this, or ``Request/facts`` rule it out. Nothing was sent.
             case unsupported
             /// No such model or endpoint.
             case notFound

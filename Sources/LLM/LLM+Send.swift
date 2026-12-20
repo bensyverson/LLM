@@ -64,17 +64,26 @@ public extension LLM {
     ///
     /// ``send(_:)`` posts the same thing with the members that turn on streaming.
     ///
-    /// - Throws: ``APIError`` if the provider's API can't express the request.
+    /// - Throws: ``APIError`` if the provider's API can't express the request, or its ``Request/facts`` rule it out.
     static func body(for request: Request, provider: Provider) throws -> Data {
-        try provider.coder(for: request).body(for: request, streaming: false)
+        try request.checkFacts()
+        return try provider.coder(for: request).body(for: request, streaming: false)
     }
 }
 
 extension LLM {
     private func deliver(_ request: Request, onEvent: (Event) -> Void) async throws -> Response {
-        do {
+        try await reportingFailures {
+            try request.checkFacts()
             try await chatRateLimiter.acquire(tokens: request.estimatedTokens)
             return try await stream(request, through: provider.coder(for: request), onEvent: onEvent)
+        }
+    }
+
+    /// Runs a request, turning whatever it throws into an ``APIError`` or a `CancellationError`.
+    func reportingFailures<Result>(_ request: () async throws -> Result) async throws -> Result {
+        do {
+            return try await request()
         } catch let error as APIError {
             throw error
         } catch let error as EncodingError {

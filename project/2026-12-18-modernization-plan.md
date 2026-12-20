@@ -1,6 +1,6 @@
 # LLM modernization plan
 
-Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 4 are done and accepted (2026-12-19). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
+Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 5 are done and accepted (2026-12-20). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
 
 ## 1. Verdict on the hypothesis
 
@@ -457,6 +457,21 @@ Found while implementing Phase 4:
 - `AsyncThrowingStream` ends quietly in a cancelled task, so a cancelled reader sees no `.completed`; `send` throws `CancellationError`. This replaces "both surface `CancellationError`" in section 8.
 - Live check: the command is at the top of `T/Live/PublicLiveTests.swift`. Passed on Gemini 4 Argon and Claude Sonnet 5.5 through OpenRouter, mistral-5-flash, local Qwen, gpt-6-luna and claude-haiku-5-5: two turns each, whole and streamed.
 
+Found while implementing Phase 5:
+
+- **A fact is `false` only where the provider was seen to act on it**; anything else left out of a catalog stays `nil`. Catalogs understate, and a wrong `false` would refuse a request that works. `scripts/probe-providers.py understated` re-checks this. Observed:
+  - The owner's Qwen server leaves `none` out of its efforts, yet accepts it and stops thinking. Local efforts therefore always include `none`.
+  - OpenRouter reads PDFs for models that don't list files, and Mistral does for models without vision.
+  - OpenRouter lists `tool_choice` for Claude Sonnet 5.5, which then refuses a forced call.
+  - OpenRouter's output limit describes one host. Others allow more, and 500,000 was accepted for a model listed at 128,000. So sizes are never checked.
+- **Checking helps most on OpenRouter**, which answers 200 to efforts and temperatures a model doesn't take, ignoring or replacing them. Only `none` on a model that must think is a 400.
+- `ModelFacts.efforts` is empty for Mistral's models without reasoning, which refuse even `none`, and `[.none]` for Claude Haiku 4.5 and for OpenRouter's models that never think.
+- One-model lookups: OpenRouter has `GET v1/model/{id}`, in the singular. Local servers are asked for their list instead, since I expect many can't look up one model (not checked beyond the owner's, which can).
+- OpenAI's catalog does give a shutdown date, read as `isDeprecated`. All four cloud providers give a date, so one could be added to `ModelInfo` later.
+- On Anthropic, `facts.maxOutputTokens` also replaces the built-in guess for the required `max_tokens`.
+- `audioInput` and `audioOutput` are reported but not checked until Phase 7 adds audio to requests.
+- Live check: `swift test --filter 'PublicLiveTests.*catalog'` with the settings from section 16. Passed on all six models.
+
 ## 15. Handoff notes
 
 Context from the planning session that is not stated elsewhere:
@@ -481,13 +496,13 @@ The first line is verbatim. The other two show the shapes: the visible answer st
 
 To reproduce the bug through the library, stream "What is 17*23?" with `.mistral` and `modelType: .flagship`: no text arrives and there is no error. `streamChat` is actor-isolated, so call it with `await`.
 
-## 16. After Phase 4
+## 16. After Phase 5
 
-Phases 0 to 4 are done, on the local branch `llm-modernization`, not pushed. The new API is public: `LLM+Send.swift`, `Core/`, and the guide `SendingRequests.md`.
+Phases 0 to 5 are committed on the local branch `llm-modernization`, not pushed. The new API is public: `LLM+Send.swift`, `Core/`, and the guide `SendingRequests.md`.
 
 ### Next
 
-Phases 5 (catalogs), 6 (decisions) and 7 (audio) don't depend on each other. Phase 8 is deprecations. The owner hasn't chosen an order.
+Phases 6 (decisions) and 7 (audio) don't depend on each other. Phase 8 is deprecations. The owner agreed to audio first (2026-12-20).
 
 ### Checks
 
@@ -497,7 +512,7 @@ Build first, then run the rest side by side.
 swift build --build-tests
 swift test --skip-build --quiet
 scripts/check-operator.sh
-swiftformat . --lint          # 15 files fail, and did before this work; none may be new
+swiftformat . --lint          # 14 files fail, and did before this work; none may be new
 LLM_LIVE_TESTS=1 LLM_LOCAL_PORT=8080 swift test --filter Live   # paid; needs the keys from .env exported
 ```
 
@@ -507,4 +522,4 @@ Lint and tests are described as pre-commit hooks in `AGENTS.md`, but no hook is 
 
 - Nothing for Linux has been compiled, including the streaming half of `NetworkTransport`. Do this before pushing.
 - Images, PDFs and refusals on Responses and Messages are tested offline only.
-- The 15 files that fail lint need a formatting-only commit of their own.
+- The 14 files that fail lint need a formatting-only commit of their own.
