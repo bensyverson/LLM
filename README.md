@@ -90,6 +90,7 @@ swift package --disable-sandbox preview-documentation --target LLM
 The DocC catalog includes guides for:
 - [Getting Started](Sources/LLM/Documentation.docc/GettingStarted.md)
 - [Sending Requests](Sources/LLM/Documentation.docc/SendingRequests.md)
+- [Moving to the New API](Sources/LLM/Documentation.docc/MigratingFromTiers.md)
 - [Making Decisions](Sources/LLM/Documentation.docc/MakingDecisions.md)
 - [Streaming](Sources/LLM/Documentation.docc/StreamingGuide.md)
 - [Tools](Sources/LLM/Documentation.docc/ToolsGuide.md)

@@ -15,6 +15,11 @@ func value(_ name: String) -> String? {
     return args[args.index(after: index)]
 }
 
+/// Writes to standard error. C's `stderr` is a mutable global, which Swift 6 refuses on Linux.
+func printError(_ text: String) {
+    FileHandle.standardError.write(Data(text.utf8))
+}
+
 // MARK: - Configuration
 
 let providerName = value("provider") ?? "anthropic"
@@ -32,9 +37,9 @@ let rawRequest = flag("raw-request")
 let rawResponse = flag("raw-response")
 
 guard let message else {
-    fputs("Error: --message is required\n", stderr)
-    fputs("Usage: llm-cli --message \"Hello\" [options]\n", stderr)
-    fputs("""
+    printError("Error: --message is required\n")
+    printError("Usage: llm-cli --message \"Hello\" [options]\n")
+    printError("""
 
     Options:
       --provider <name>            Provider: anthropic, openai, mistral, local (default: anthropic)
@@ -51,7 +56,7 @@ guard let message else {
       --raw-request                Print outgoing JSON request
       --raw-response               Print full JSON response
 
-    """, stderr)
+    """)
     exit(1)
 }
 
@@ -61,26 +66,26 @@ let provider: LLM.Provider
 switch providerName {
 case "anthropic":
     guard let apiKey = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] else {
-        fputs("Error: ANTHROPIC_API_KEY environment variable not set\n", stderr)
+        printError("Error: ANTHROPIC_API_KEY environment variable not set\n")
         exit(1)
     }
     provider = .anthropic(apiKey: apiKey)
 case "openai":
     guard let apiKey = ProcessInfo.processInfo.environment["OPENAI_API_KEY"] else {
-        fputs("Error: OPENAI_API_KEY environment variable not set\n", stderr)
+        printError("Error: OPENAI_API_KEY environment variable not set\n")
         exit(1)
     }
     provider = .openAI(apiKey: apiKey)
 case "mistral":
     guard let apiKey = ProcessInfo.processInfo.environment["MISTRAL_API_KEY"] else {
-        fputs("Error: MISTRAL_API_KEY environment variable not set\n", stderr)
+        printError("Error: MISTRAL_API_KEY environment variable not set\n")
         exit(1)
     }
     provider = .mistral(apiKey: apiKey)
 case "local":
     provider = .lmStudio
 default:
-    fputs("Error: Unknown provider '\(providerName)'. Use: anthropic, openai, mistral, local\n", stderr)
+    printError("Error: Unknown provider '\(providerName)'. Use: anthropic, openai, mistral, local\n")
     exit(1)
 }
 
@@ -92,7 +97,7 @@ case "fast": modelType = .fast
 case "standard": modelType = .standard
 case "flagship": modelType = .flagship
 default:
-    fputs("Error: Unknown tier '\(tierName)'. Use: fast, standard, flagship\n", stderr)
+    printError("Error: Unknown tier '\(tierName)'. Use: fast, standard, flagship\n")
     exit(1)
 }
 
@@ -104,7 +109,7 @@ if let cacheTTLString {
     case "5m": cacheTTL = .fiveMinutes
     case "1h": cacheTTL = .oneHour
     default:
-        fputs("Error: Unknown cache TTL '\(cacheTTLString)'. Use: 5m, 1h\n", stderr)
+        printError("Error: Unknown cache TTL '\(cacheTTLString)'. Use: 5m, 1h\n")
         exit(1)
     }
 } else {
@@ -119,7 +124,7 @@ if let systemPromptPath {
         systemPrompt = try String(contentsOfFile: systemPromptPath, encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     } catch {
-        fputs("Error: Could not read system prompt file '\(systemPromptPath)': \(error.localizedDescription)\n", stderr)
+        printError("Error: Could not read system prompt file '\(systemPromptPath)': \(error.localizedDescription)\n")
         exit(1)
     }
 } else {
@@ -228,6 +233,6 @@ do {
         print("<no text content>")
     }
 } catch {
-    fputs("Error: \(error)\n", stderr)
+    printError("Error: \(error)\n")
     exit(1)
 }

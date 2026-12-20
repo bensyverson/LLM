@@ -1,6 +1,6 @@
 # LLM modernization plan
 
-Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 7 are done; Phase 6 awaits the owner's review (2026-12-20). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
+Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 7 are done and accepted, and it all builds and passes on Linux (2026-12-20). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
 
 ## 1. Verdict on the hypothesis
 
@@ -501,6 +501,15 @@ Found while implementing Phase 6:
 - A refusal has never been drawn live; that mapping rests on OpenAI's documentation, as read by Goodall.
 - Live check: `swift test --filter DecisionLive` with the settings from section 16. Passed on gpt-6-luna, Jev 1.14 and gpt-6-luna-decisions through OpenRouter, and the local Qwen. `scripts/probe-providers.py --save decisions` records the fixtures.
 
+Found on Linux, and while writing the migration guide (the first half of Phase 8):
+
+- **Linux hadn't built since before this work.** One import no longer resolved, and `llm-cli` used C's `stderr`, which Swift 6 refuses there. Both fixed.
+- **Linux garbled characters split between two chunks, and never split Windows line endings.** The line splitter worked on text; it now works on bytes.
+- `LinuxStreamTests` runs both APIs against a real local server. The live tests pass from Linux too, apart from the local model, which a container can't reach as `localhost`.
+- `scripts/test-linux.sh` uses Apple's `container`, installed with Homebrew. The owner doesn't want Docker.
+- Still true on Linux, and not tested: a stream that sends nothing for 90 seconds fails, whatever `timeout` says. Fixing it takes an HTTP client of our own.
+- `Request.init(conversation:provider:)`, promised in section 5 and missed until now, is public. It reuses the original API's choices, so a tier and its settings arrive as they would have been sent.
+
 ## 15. Handoff notes
 
 Context from the planning session that is not stated elsewhere:
@@ -525,13 +534,17 @@ The first line is verbatim. The other two show the shapes: the visible answer st
 
 To reproduce the bug through the library, stream "What is 17*23?" with `.mistral` and `modelType: .flagship`: no text arrives and there is no error. `streamChat` is actor-isolated, so call it with `await`.
 
-## 16. After Phase 6
+## 16. What is next
 
-Phases 0 to 7 are committed on the local branch `llm-modernization`, not pushed. The owner allows commits to this branch without asking (2026-12-20); pushing still needs asking. The new API is public: `LLM+Send.swift`, `Core/`, and the guide `SendingRequests.md`.
+Phases 0 to 7, the Linux fixes and the migration guide are committed on the local branch `llm-modernization`, not pushed. The owner allows commits to this branch without asking (2026-12-20); pushing still needs asking. The new API is public: `LLM+Send.swift`, `Core/`, `Decisions/`, and the guides.
 
 ### Next
 
-The owner's review of Phase 6, then Phase 8 (deprecations).
+1. A full code review of the branch, then push.
+2. Move Operator to the new API, as its own project.
+3. Deprecation warnings, once Operator has moved. Try them on a small part first (section 12).
+
+The optional half of Phase 8, rebuilding the original API on the new core, is recommended against.
 
 ### Checks
 
@@ -541,7 +554,8 @@ Build first, then run the rest side by side.
 swift build --build-tests
 swift test --skip-build --quiet
 scripts/check-operator.sh
-swiftformat . --lint          # 14 files fail, and did before this work; none may be new
+scripts/test-linux.sh         # add LLM_LIVE_TESTS=1 for the live tests
+swiftformat . --lint
 LLM_LIVE_TESTS=1 LLM_LOCAL_PORT=8080 swift test --filter Live   # paid; needs the keys from .env exported
 ```
 
@@ -549,6 +563,5 @@ Lint and tests are described as pre-commit hooks in `AGENTS.md`, but no hook is 
 
 ### Still open
 
-- Nothing for Linux has been compiled, including the streaming half of `NetworkTransport`. Do this before pushing.
+- Linux streams fail after 90 seconds of silence (section 14).
 - Images, PDFs and refusals on Responses and Messages are tested offline only.
-- The 14 files that fail lint need a formatting-only commit of their own.

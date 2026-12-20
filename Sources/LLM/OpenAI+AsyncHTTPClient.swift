@@ -9,7 +9,6 @@
     import AsyncHTTPClient
     import Foundation
     import NIOCore
-    import NIOFoundationCompat
     import NIOHTTP1
 
     // MARK: - ByteBuffer → lines adapter
@@ -31,7 +30,8 @@
 
         public struct AsyncIterator: AsyncIteratorProtocol {
             var base: Body.AsyncIterator
-            var buffer = ""
+            /// The start of a line whose end hasn't arrived. Bytes, because a chunk can end partway through a character.
+            var buffer: [UInt8] = []
             var pendingLines: [String] = []
             var finished = false
 
@@ -40,45 +40,31 @@
             }
 
             public mutating func next() async throws -> String? {
-                // Drain any buffered lines first
-                if !pendingLines.isEmpty {
-                    return pendingLines.removeFirst()
-                }
-
-                guard !finished else { return nil }
-
-                while true {
+                while pendingLines.isEmpty, !finished {
                     guard let chunk = try await base.next() else {
-                        // Stream ended — emit any remaining partial line
                         finished = true
                         if !buffer.isEmpty {
-                            let remaining = buffer
-                            buffer = ""
-                            return remaining
+                            takeLine() // whatever follows the last line break
                         }
-                        return nil
+                        break
                     }
-
-                    let text = String(buffer: chunk)
-                    buffer.append(text)
-
-                    // Split on \n (handles \r\n because SSE treats \r as whitespace)
-                    var lines: [String] = []
-                    while let newlineIndex = buffer.firstIndex(of: "\n") {
-                        let line = String(buffer[buffer.startIndex ..< newlineIndex])
-                            .trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
-                        lines.append(line)
-                        buffer = String(buffer[buffer.index(after: newlineIndex)...])
+                    for byte in chunk.readableBytesView {
+                        if byte == UInt8(ascii: "\n") {
+                            takeLine()
+                        } else {
+                            buffer.append(byte)
+                        }
                     }
-
-                    if !lines.isEmpty {
-                        // Return the first, buffer the rest
-                        let first = lines.removeFirst()
-                        pendingLines = lines
-                        return first
-                    }
-                    // No complete line yet — fetch another chunk
                 }
+                return pendingLines.isEmpty ? nil : pendingLines.removeFirst()
+            }
+
+            private mutating func takeLine() {
+                if buffer.last == UInt8(ascii: "\r") {
+                    buffer.removeLast()
+                }
+                pendingLines.append(String(decoding: buffer, as: UTF8.self))
+                buffer.removeAll(keepingCapacity: true)
             }
         }
     }
@@ -130,7 +116,7 @@
             default:
                 break
             }
-            request.body = .bytes(ByteBuffer(data: body))
+            request.body = .bytes(ByteBuffer(bytes: body))
 
             // This limit covers the whole stream, unlike URLRequest's, so a short one would cut
             // off long replies. Only a longer one is honoured, up to a day.

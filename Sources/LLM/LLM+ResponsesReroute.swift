@@ -75,43 +75,6 @@ extension LLM.Request {
     }
 }
 
-private extension LLM.Message {
-    init(_ message: LLM.OpenAICompatibleAPI.ChatMessage) {
-        let blocks = message.content.map(LLM.Block.init)
-        switch message.role {
-        case .system:
-            // A later system message keeps its place in the history.
-            self = .user([.opaque(LLM.Opaque(wire: .responses, json: .object([
-                "role": .string("system"), "content": .string(message.textContent ?? ""),
-            ])))])
-        case .user:
-            self = .user(blocks)
-        case .assistant:
-            self.init(
-                role: .assistant,
-                content: blocks.filter { $0 != .text("") } + (message.tool_calls ?? []).map(LLM.Block.toolCall),
-            )
-        case .tool:
-            self = .toolResults([LLM.ToolResult(id: message.tool_call_id ?? "", content: blocks)])
-        }
-    }
-}
-
-private extension LLM.Block {
-    init(_ part: LLM.OpenAICompatibleAPI.ContentPart) {
-        switch part {
-        case let .text(text):
-            self = .text(text)
-        case let .image(data, mediaType, _, _):
-            self = .image(data: data, mediaType: mediaType)
-        case let .pdf(data, title):
-            self = .document(data: data, mediaType: "application/pdf", title: title)
-        case .audio, .video:
-            self = .text("[Unsupported media]")
-        }
-    }
-}
-
 private extension LLM.OpenAICompatibleAPI.ChatCompletionResponse {
     /// Presents a neutral response in the shape of a Chat Completions reply.
     init(_ response: LLM.Response, text: String?) {

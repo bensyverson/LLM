@@ -33,6 +33,7 @@ management so you can focus on building your application.
 
 - <doc:GettingStarted>
 - <doc:SendingRequests>
+- <doc:MigratingFromTiers>
 - ``LLM/LLM``
 - ``LLM/LLM/Provider``
 - ``LLM/LLM/send(_:)``

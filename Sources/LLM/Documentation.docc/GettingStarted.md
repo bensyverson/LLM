@@ -43,6 +43,7 @@ print(reply.text ?? "")
 
 This works the same way with every provider. See <doc:SendingRequests> for streaming, tools, images and
 conversations. The rest of this page covers the original API, which picks models by tier.
+<doc:MigratingFromTiers> shows how to move from one to the other.
 
 ### One-shot chat
 
