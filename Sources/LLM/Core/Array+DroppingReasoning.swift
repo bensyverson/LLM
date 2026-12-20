@@ -3,7 +3,7 @@
 //  LLM
 //
 
-extension [LLM.Message] {
+public extension [LLM.Message] {
     /// The history without any reasoning, or messages that held nothing else.
     ///
     /// Providers can tie reasoning to the exact history before it, and refuse a request that

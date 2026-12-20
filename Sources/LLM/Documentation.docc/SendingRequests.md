@@ -1,0 +1,175 @@
+# Sending Requests
+
+Send one request, in one form, to any provider, and get back everything the model said.
+
+## Overview
+
+``LLM/LLM/send(_:)`` and ``LLM/LLM/stream(_:)`` take an ``LLM/LLM/Request`` and work the same way with every
+provider. You name an exact model, and the library writes the request in the provider's own API format.
+
+```swift
+import LLM
+
+let llm = LLM(provider: .anthropic(apiKey: "sk-ant-..."))
+
+let response = try await llm.send(.init(
+    model: "claude-opus-5-5",
+    system: "Be brief.",
+    user: "What is the capital of France?",
+    effort: .high
+))
+print(response.text ?? "")
+```
+
+Use this API for new code. ``LLM/LLM/Conversation`` and ``LLM/LLM/ChatConfiguration`` keep working, but they
+can't carry reasoning from one turn to the next.
+
+### What gets sent
+
+Settings you leave out aren't sent, so the provider decides. Settings you do give are sent as they are: if the
+model refuses one, you get an ``LLM/LLM/APIError`` with the provider's explanation. Many current models refuse
+`temperature`, for example, and each accepts its own range of ``LLM/LLM/Effort`` values.
+
+There are two exceptions, where the default would surprise you:
+
+- Claude and OpenAI hide their reasoning unless asked, so the library asks for a readable summary. Turn that off
+  with `reasoningDisplay: .omitted`.
+- Claude doesn't cache prompts unless asked, so the library asks. Turn that off with `caching: .off`.
+
+For anything the library doesn't cover, put it in ``LLM/LLM/Request/extraBody``:
+
+```swift
+request.extraBody["service_tier"] = .string("flex")
+```
+
+### Streaming
+
+``LLM/LLM/stream(_:)`` passes on text, reasoning and tool calls as they arrive, then the complete reply:
+
+```swift
+for try await event in llm.stream(request) {
+    switch event {
+    case let .reasoning(delta): print(delta, terminator: "")
+    case let .text(delta, _): print(delta, terminator: "")
+    case .toolCall: break
+    case let .completed(response): print("\n\(response.usage.outputTokens) tokens")
+    }
+}
+```
+
+Stop reading to cancel the request.
+
+``LLM/LLM/send(_:)`` streams behind the scenes too, so a model can think for as long as it likes. The timeout
+only limits how long the provider may send nothing at all.
+
+### Continuing a conversation
+
+A conversation is an array of ``LLM/LLM/Message`` that you keep. Append each reply's message as it is:
+
+```swift
+var request = LLM.Request(model: "gpt-6.2-sol", user: "Name a river.")
+let first = try await llm.send(request)
+
+request.messages.append(first.message)
+request.messages.append(.user("Where does it end?"))
+let second = try await llm.send(request)
+```
+
+The message holds more than text. Models pick up their earlier reasoning from it, and providers sign or encrypt
+that reasoning. The library sends it back untouched, and only to a provider that can read it, so you can switch
+models or providers partway through.
+
+Claude can refuse its own earlier reasoning if you edit the history before it. If you must edit, drop the
+reasoning with `request.messages.droppingReasoning()`.
+
+Messages are `Codable`, so you can store them.
+
+### Using tools
+
+When a reply's ``LLM/LLM/Response/toolCalls`` isn't empty, run the tools and answer all of them in one turn:
+
+```swift
+var request = LLM.Request(model: "google/gemini-4-argon", user: "Weather in Paris?", tools: [weather])
+var response = try await llm.send(request)
+
+while response.stopReason == .toolUse {
+    request.messages.append(response.message)
+    request.messages.append(.toolResults(response.toolCalls.map { call in
+        LLM.ToolResult(id: call.id, content: [.text(run(call))])
+    }))
+    response = try await llm.send(request)
+}
+```
+
+Check for ``LLM/LLM/StopReason/maxTokens`` as well. A reply that ran out of tokens can end partway through a call,
+whose arguments are then incomplete.
+
+### Images and documents
+
+Put them in a user's turn, or in a tool result:
+
+```swift
+let message = LLM.Message.user([
+    .text("What is this?"),
+    .image(data: png, mediaType: "image/png"),
+    .document(data: pdf, mediaType: "application/pdf", title: "manual.pdf"),
+])
+```
+
+Images are sent at full size. Resize large ones once, before you add them, so that the history never changes.
+
+### Providers and formats
+
+| Provider | API format |
+|---|---|
+| `.anthropic` | Messages |
+| `.openAI` | Responses |
+| `.openRouter`, `.mistral` | Chat Completions |
+| `.lmStudio`, `.localhost`, `.other` | Chat Completions |
+
+If your local server or gateway offers another format, choose it with ``LLM/LLM/Request/wire``:
+
+```swift
+let local = LLM(provider: .localhost(port: 8080))
+let response = try await local.send(.init(model: "qwen4-35b-a3b", user: "Hello!", wire: .responses))
+```
+
+Use `.openRouter(apiKey:)` rather than `.other` for OpenRouter. With `.other`, Claude's prompts aren't cached and
+the rate limiter throttles you to its starting guess.
+
+### When something goes wrong
+
+Every failure is an ``LLM/LLM/APIError``, except cancellation, which is a `CancellationError`:
+
+```swift
+do {
+    response = try await llm.send(request)
+} catch let error as LLM.APIError where error.isRetryable {
+    try await Task.sleep(for: error.retryAfter ?? .seconds(5))
+    response = try await llm.send(request)
+}
+```
+
+The library never retries by itself. A model that declines to answer isn't an error: the reply's
+``LLM/LLM/Response/stopReason`` is ``LLM/LLM/StopReason/refusal``, and its text may be missing.
+
+## Topics
+
+### Requests
+
+- ``LLM/LLM/Request``
+- ``LLM/LLM/Message``
+- ``LLM/LLM/Block``
+- ``LLM/LLM/ToolResult``
+- ``LLM/LLM/Effort``
+- ``LLM/LLM/Wire``
+- ``LLM/LLM/Opaque``
+
+### Replies
+
+- ``LLM/LLM/Response``
+- ``LLM/LLM/Event``
+- ``LLM/LLM/Usage``
+- ``LLM/LLM/StopReason``
+- ``LLM/LLM/Phase``
+- ``LLM/LLM/APIError``

@@ -18,6 +18,9 @@ let openai = LLM(provider: .openAI(apiKey: "sk-..."))
 // Anthropic
 let anthropic = LLM(provider: .anthropic(apiKey: "sk-ant-..."))
 
+// Gemini and many others, via OpenRouter
+let openRouter = LLM(provider: .openRouter(apiKey: "sk-or-..."))
+
 // Local model via LM Studio
 let local = LLM(provider: .lmStudio)
 ```
@@ -28,6 +31,18 @@ for example when a local model needs longer to start replying:
 ```swift
 let patient = LLM(provider: .lmStudio, timeout: 600)
 ```
+
+### Send a request
+
+Name a model and ask:
+
+```swift
+let reply = try await anthropic.send(.init(model: "claude-opus-5-5", user: "What is the capital of France?"))
+print(reply.text ?? "")
+```
+
+This works the same way with every provider. See <doc:SendingRequests> for streaming, tools, images and
+conversations. The rest of this page covers the original API, which picks models by tier.
 
 ### One-shot chat
 
@@ -99,7 +114,7 @@ To use a newer model, name it exactly:
 
 ```swift
 var configuration = LLM.ConversationConfiguration(inference: .reasoning)
-configuration.model = LLM.OpenAICompatibleAPI.ModelName(rawValue: "claude-opus-5-5")
+configuration.model = "claude-opus-5-5"
 ```
 
 Parameters that newer models reject, such as `temperature`, are left out of the request.

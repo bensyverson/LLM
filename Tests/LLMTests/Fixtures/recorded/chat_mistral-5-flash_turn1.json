@@ -1,0 +1,49 @@
+{
+  "id": "176a24e081114584a5e663ce14c6bf3e",
+  "created": 1797735156,
+  "model": "mistral-5-flash",
+  "usage": {
+    "prompt_tokens": 128,
+    "total_tokens": 337,
+    "completion_tokens": 209,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 195
+    },
+    "service_tier": "standard"
+  },
+  "object": "chat.completion",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "tool_calls",
+      "message": {
+        "role": "assistant",
+        "tool_calls": [
+          {
+            "id": "ZHz4HMKwY",
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\": \"Paris\"}"
+            },
+            "index": 0
+          }
+        ],
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": [
+              {
+                "type": "text",
+                "text": "I need respond to user math and weather. Should carefully compute. Should call get_weather Paris. Should parse fractions. Ana paid 2/5 total. Remainder 3/5. Ben paid 3/7 of remainder = 3/7 * 3/5 = 9/35 total. Cy remainder after Ana Ben = 1 - 2/5 - 9/35 = 35/35 -14/35 -9/35 =12/35. Cy $36 => total 36 *35/12 =3*35=105. Ana 42, remainder 63, Ben 27, Cy36. Total 105. Then call weather for Paris. Should use tool. Could call now and then respond include both. Should have no need for weather before math? User says work out total carefully, then call get_weather for Paris. I should compute internally then call. Tool only city. I'll call."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

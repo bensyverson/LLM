@@ -1,0 +1,54 @@
+{
+  "id": "gen-1797735172-8TnaVaT2XCoVssL6zvla",
+  "object": "chat.completion",
+  "created": 1797735172,
+  "model": "google/gemini-4-argon",
+  "provider": "Google",
+  "system_fingerprint": null,
+  "service_tier": "default",
+  "choices": [
+    {
+      "index": 0,
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "STOP",
+      "message": {
+        "role": "assistant",
+        "content": "The current weather in Paris is 18°C with rain.",
+        "refusal": null,
+        "reasoning": null,
+        "reasoning_details": [
+          {
+            "type": "reasoning.encrypted",
+            "data": "AY89a1+/nvwg/pHnD1BFQPsTDpmubcbH9hInZz/MnceIcjVv9p9m0M2z1MIz1emWdpxjcUWvZFdx5izx83yXkr8JxycZI1OmRz+kXXs57P87o+Q6fzKcWrepGx9yCEn8TnKDjQHkR3WZv2aTwXDk6VZwxqG4I1AitgAeYqSeDIubr0KjF3G5DrmRw8cauQ1MdTikUcd4qfXvrBvTQw6JzDVlUEhb42qu2fsD/567WCYjgawO/73xa22AUK/oVcIdpdA7pvhjtJv4JWx/3pjHGRsk30hnxirT7jWEjtriKO3NMuKKPNhoOQtve3GZGndVe8BTqhZJ4A7VPWVgwv1LoIrMPkr3I+6492aLQozEPTURBmFTn1KbXFUJwU4WOA==.eyJlbmRwb2ludF9zbHVnIjoiZ29vZ2xlL2dlbWluaS00LWFyZ29uLTIwMjYxMDEzfGdvb2dsZS12ZXJ0ZXgvZ2xvYmFsIn0",
+            "format": "google-gemini-v1",
+            "index": 0
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1105,
+    "completion_tokens": 36,
+    "total_tokens": 1141,
+    "cost": 0.0050886,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.00514,
+      "upstream_inference_prompt_cost": 0.00442,
+      "upstream_inference_completions_cost": 0.00072
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 21,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

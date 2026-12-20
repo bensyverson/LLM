@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probe live provider behaviour that LLM's request shaping depends on.
 
-Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages ...]
+Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages|chat|media ...]
 
 --save also writes each successful raw response to Tests/LLMTests/Fixtures/recorded,
 for use as a test fixture. Only response bodies are saved, never headers or keys.
@@ -9,6 +9,8 @@ for use as a test fixture. Only response bodies are saved, never headers or keys
 `responses` records a two-turn tool loop on OpenAI's Responses API, streamed and not.
 `messages` does the same on Anthropic's Messages API, and checks whether the key order
 of a replayed tool input matters to the thinking blocks that follow it.
+`chat` does the same on Chat Completions: OpenRouter, Mistral and the local server.
+`media` asks the same providers which shapes of image, PDF and tool result they accept.
 
 Models run in parallel, at most 8 at a time; each model's probes run in order.
 
@@ -373,6 +375,107 @@ def messages(model):
                "thinking": {**body["thinking"], **strict}}), lambda b: show(b)[:150], keep=False)
 
 
+def chat_endpoint(model):
+    """URL, headers and effort setting for a Chat Completions model."""
+    if model.startswith("qwen"):
+        return "http://localhost:8080/v1/chat/completions", {}, {"reasoning_effort": "high"}
+    if "/" in model:
+        return ("https://openrouter.ai/api/v1/chat/completions", {"authorization": "Bearer " + KEYS["OPENROUTER_API_KEY"]},
+                {"reasoning": {"effort": "high"}})
+    return ("https://api.mistral.ai/v1/chat/completions", {"authorization": "Bearer " + KEYS["MISTRAL_API_KEY"]},
+            {"reasoning_effort": "high"})
+
+
+def chat(model):
+    """Record a two-turn tool loop on Chat Completions, for the coder's tests."""
+    url, h, effort = chat_endpoint(model)
+    h = {**h, "content-type": "application/json"}
+    msgs = [{"role": "user", "content": HARD}]
+    body = {"model": model, "messages": msgs, "tools": CHAT_TOOL, "max_tokens": 6000, **effort}
+
+    def show(b):
+        c = b["choices"][0]
+        m = c["message"]
+        content = m.get("content")
+        shape = [p.get("type") for p in content] if isinstance(content, list) else type(content).__name__
+        return (f"finish={c.get('finish_reason')}/{c.get('native_finish_reason')} content={shape} keys={sorted(m)} "
+                f"tools={len(m.get('tool_calls') or [])} details={[d.get('type') for d in m.get('reasoning_details') or []]} usage={b['usage']}")
+
+    st, b = post(url, h, body)
+    report(f"chat {model} turn1", st, b, show)
+    if st != 200 or b.get("error"):
+        return
+    turns = [("turn1", body)]
+    message = b["choices"][0]["message"]
+    if message.get("tool_calls"):
+        results = [{"role": "tool", "tool_call_id": c["id"], "content": "18C, rain"} for c in message["tool_calls"]]
+        turns.append(("turn2", {**body, "messages": msgs + [message] + results}))
+        report(f"chat {model} turn2", *post(url, h, turns[1][1]), show)
+    for turn, sent in turns:
+        sent = {**sent, "stream": True, "stream_options": {"include_usage": True}}
+        req = urllib.request.Request(url, json.dumps(sent).encode(), h)
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                raw = r.read()
+        except urllib.error.HTTPError as e:
+            emit(f"{'chat ' + model + ' ' + turn + ' stream':58} {e.code}  {e.read().decode(errors='replace')[:230]}")
+            continue
+        save(f"chat {model} {turn}_stream.txt", raw)
+        kinds = {}
+        for line in raw.decode().splitlines():
+            if line.startswith("data: {"):
+                d = json.loads(line[6:])
+                delta = (d.get("choices") or [{}])[0].get("delta") or {}
+                for key in [k for k, v in delta.items() if v] + (["usage"] if d.get("usage") else []):
+                    kinds[key] = kinds.get(key, 0) + 1
+        emit(f"{'chat ' + model + ' ' + turn + ' stream':58} 200  {kinds}")
+
+
+def png(rgb, size=64):
+    """A square of one colour."""
+    import struct, zlib
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    rows = (b"\0" + bytes(rgb) * size) * size
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def pdf(text):
+    """A one-page PDF holding one line of text."""
+    stream = f"BT /F1 24 Tf 40 100 Td ({text}) Tj ET".encode()
+    objects = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+               b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+               b"<</Length %d>>stream\n%s\nendstream" % (len(stream), stream), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, o in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj%s endobj\n" % (i, o)
+    table = b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    return out + b"xref\n0 6\n0000000000 65535 f \n" + table + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % len(out)
+
+
+def media(model):
+    """Which shapes of image, PDF and tool result does the server accept, and does the model see them?"""
+    import base64
+    url, h, _ = chat_endpoint(model)
+    image = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png((255, 0, 0))).decode()}}
+    document = {"type": "file", "file": {"filename": "a.pdf", "file_data": "data:application/pdf;base64," + base64.b64encode(pdf("The code word is marmalade.")).decode()}}
+    text = lambda t: {"type": "text", "text": t}
+    call = {"role": "assistant", "content": None, "tool_calls": [
+        {"id": "abcdefghi", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\": \"Paris\"}"}}]}
+    ask = {"role": "user", "content": "Call get_weather for Paris, then tell me in one word the colour of the picture it returns."}
+    tool = lambda content: {"role": "tool", "tool_call_id": "abcdefghi", "content": content}
+    for name, msgs in [
+        ("image", [{"role": "user", "content": [image, text("What colour is this? One word.")]}]),
+        ("pdf", [{"role": "user", "content": [document, text("What is the code word? One word.")]}]),
+        ("tool result as text parts", [ask, call, tool([text("The picture is green.")])]),
+        ("image in tool result", [ask, call, tool([text("The picture:"), image])]),
+        ("image in user turn after result", [ask, call, tool("The picture follows."), {"role": "user", "content": [image]}]),
+    ]:
+        report(f"media {model} {name}", *post(url, h, {"model": model, "messages": msgs, "tools": CHAT_TOOL, "max_tokens": 1500}),
+               lambda b: repr(b["choices"][0]["message"]["content"])[:150], keep=False)
+
+
 PROBES = {
     "reasoning": (reasoning, ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna",
                               "qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5"]),
@@ -383,6 +486,8 @@ PROBES = {
     "mistral": (mistral, ["mistral-5-flash", "mistral-5-nano", "devstral-latest", "mistral-small-latest", "mistral-medium-latest", "mistral-large-latest"]),
     "messages": (messages, ["claude-opus-5-5", "claude-sonnet-5-5"]),
     "responses": (responses, ["gpt-5.5", "gpt-6.3-astra"]),
+    "chat": (chat, ["google/gemini-4-argon", "anthropic/claude-sonnet-5.5", "mistral-5-flash", "qwen4-35b-a3b"]),
+    "media": (media, ["qwen4-35b-a3b", "google/gemini-4-argon", "mistral-5-flash"]),
     "streams": (streams, ["mistral-large-4", "mistral-5-flash"]),
 }
 

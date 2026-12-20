@@ -31,8 +31,8 @@ struct NetworkTransport: Transport {
             if let body = request.httpBody {
                 outgoing.body = .bytes(ByteBuffer(bytes: body))
             }
-            // This limit covers the whole stream, unlike URLRequest's, so a short one would cut
-            // off long replies. Only a longer one is honoured, up to a day.
+            // This limit covers only the wait for the headers. After that the shared client's own
+            // limit applies: 90 seconds without data, whatever the caller's timeout.
             let limit = Int64(min(max(request.timeoutInterval, 300), 86400))
             let response = try await HTTPClient.shared.execute(outgoing, timeout: .seconds(limit))
             let headers = Dictionary(response.headers.map { ($0.name, $0.value) }) { first, _ in first }

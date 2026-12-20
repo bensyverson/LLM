@@ -1,0 +1,81 @@
+{
+  "id": "chatcmpl-5c8fb29bb5af38f20a8582d89344ff55",
+  "object": "chat.completion",
+  "created": 1797735155,
+  "model": "local/qwen4-35b-a3b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "**Working it out:**\n\n- Ana paid 2/5, so the remainder was **3/5** of the total.\n- Ben paid 3/7 of that remainder: (3/7) × (3/5) = **9/35** of the total.\n- So far: 2/5 + 9/35 = 14/35 + 9/35 = **23/35** of the total.\n- Cy paid the rest: 1 − 23/35 = **12/35** of the total = $36.\n\nTherefore the total = $36 × 35/12 = **$105**.\n\nCheck: Ana $42, Ben $27, Cy $36 → $105 ✓",
+        "reasoning_content": "Ana paid 2/5, remainder is 3/5. Ben paid 3/7 of 3/5 = 9/35. Cy paid remainder: 3/5 - 9/35 = 21/35 - 9/35 = 12/35. So 12/35 of total = $36, total = 36 * 35/12 = $105.\n\nNow call get_weather for Paris.\n\nBoth are independent-ish; the weather call doesn't depend on the math. But instructions say make independent calls in same block. The user asked to work out then call. I can just call the tool.\n\nLet me call get_weather.",
+        "tool_calls": [
+          {
+            "id": "call_5c8fb29bb5af38f20a8582d89344ff55_0",
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Paris\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 218,
+    "completion_tokens": 361,
+    "total_tokens": 579,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "prefix_tokens": 0,
+      "state_source": null,
+      "lost_state": false,
+      "reuse_end": "nothing_matched",
+      "reuse_end_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 156
+    }
+  },
+  "metrics": {
+    "prefill": {
+      "tokens": 218
+    },
+    "decode": {
+      "tokens": 360
+    },
+    "request_latency": {
+      "start_to_first_token_ms": 160.867,
+      "first_token_to_done_ms": 2563.264,
+      "wall_ms": 2724.589,
+      "ttft_ms": 161.32499999999982,
+      "queue_to_start_ms": 0.4579999999998279,
+      "stream_tokens_per_second": 140.44593143741727
+    },
+    "cache": {
+      "status": "miss",
+      "matched_tokens": 0,
+      "deduplicated_tokens": 0,
+      "lane": 0
+    },
+    "speculation": {
+      "drafted_tokens": 522,
+      "accepted_draft_tokens": 282,
+      "cycles": 78
+    }
+  },
+  "timings": {
+    "prompt_n": 218,
+    "prompt_ms": 160.867,
+    "prompt_per_second": 1355.1567443913295,
+    "predicted_n": 361,
+    "predicted_ms": 2563.264,
+    "predicted_per_second": 140.44593143741727,
+    "cache_n": 0,
+    "draft_n": 522,
+    "draft_n_accepted": 282
+  }
+}

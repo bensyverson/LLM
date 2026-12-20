@@ -49,6 +49,11 @@ extension LLM {
                 return response
             }
         }
+        // Some formats have no final event, and are complete once the stream ends.
+        try stream.close()
+        if let response = stream.response, !Task.isCancelled {
+            return response
+        }
         // A cancelled task sees the stream end normally, so tell the two apart.
         try Task.checkCancellation()
         throw APIError(
@@ -57,11 +62,15 @@ extension LLM {
     }
 
     private func urlRequest(_ request: Request, through coder: (some WireCoder).Type, streaming: Bool) throws -> URLRequest {
-        try providerApi.urlRequest(
+        var urlRequest = try providerApi.urlRequest(
             path: coder.path,
             body: coder.body(for: request, streaming: streaming),
             timeout: timeout,
         )
+        for (name, value) in coder.headers {
+            urlRequest.setValue(value, forHTTPHeaderField: name)
+        }
+        return urlRequest
     }
 
     private func adaptRateLimits(to reply: HTTPReply) async {

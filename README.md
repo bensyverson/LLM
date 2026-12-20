@@ -6,6 +6,8 @@ A unified Swift async interface for OpenAI, Anthropic, and OpenAI-compatible LLM
 
 - **OpenAI** — GPT-4o, GPT-4.1, GPT-5, o-series reasoning models
 - **Anthropic** — Claude 4.5, Claude 4.6 (via Messages API)
+- **OpenRouter** — Gemini and many other models
+- **Mistral**
 - **LM Studio** — Local models on `localhost:1234`
 - **Any OpenAI-compatible API** — Ollama, vLLM, Azure OpenAI, etc.
 
@@ -16,6 +18,21 @@ import LLM
 
 let llm = LLM(provider: .openAI(apiKey: "sk-..."))
 
+// Ask an exact model. This works the same way with every provider.
+let reply = try await llm.send(.init(model: "gpt-6.2-sol", user: "What is the capital of France?"))
+print(reply.text ?? "")
+
+// Stream the reply, reasoning included
+for try await event in llm.stream(.init(model: "gpt-6.2-sol", user: "Tell me a story.", effort: .low)) {
+    if case .text(let delta, _) = event { print(delta, terminator: "") }
+}
+```
+
+See [Sending Requests](Sources/LLM/Documentation.docc/SendingRequests.md) for tools, images and conversations.
+
+The original API picks a model by tier, and still works:
+
+```swift
 // One-shot chat
 let config = LLM.ChatConfiguration(
     systemPrompt: "You are a helpful assistant.",
@@ -72,6 +89,7 @@ swift package --disable-sandbox preview-documentation --target LLM
 
 The DocC catalog includes guides for:
 - [Getting Started](Sources/LLM/Documentation.docc/GettingStarted.md)
+- [Sending Requests](Sources/LLM/Documentation.docc/SendingRequests.md)
 - [Streaming](Sources/LLM/Documentation.docc/StreamingGuide.md)
 - [Tools](Sources/LLM/Documentation.docc/ToolsGuide.md)
 - [Rate Limiting](Sources/LLM/Documentation.docc/RateLimiting.md)

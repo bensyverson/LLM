@@ -1,0 +1,46 @@
+{
+  "id": "gen-1797735158-fM7POlz6AbEksphs1MBR",
+  "object": "chat.completion",
+  "created": 1797735158,
+  "model": "anthropic/claude-sonnet-5.5",
+  "provider": "Claude Platform on AWS",
+  "system_fingerprint": null,
+  "service_tier": "default",
+  "choices": [
+    {
+      "index": 0,
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "message": {
+        "role": "assistant",
+        "content": "The total bill was **$105**. Ana paid $42, Ben paid $27 and Cy paid $36.\n\nParis is currently 18°C with rain.",
+        "refusal": null,
+        "reasoning": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 826,
+    "completion_tokens": 52,
+    "total_tokens": 878,
+    "cost": 0.00215028,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.002172,
+      "upstream_inference_prompt_cost": 0.001652,
+      "upstream_inference_completions_cost": 0.00052
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}

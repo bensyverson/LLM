@@ -1,0 +1,74 @@
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"**Progressing Through Calculations**\n\nI'm currently deep in the weeds, meticulously working through the financial breakdown for the friends' bill. The fractions and subtractions are taking a bit longer than anticipated, but I'm making steady headway towards a clear solution. Once this is squared away, I'll pivot to fetching that weather data.\n\n","reasoning_details":[{"type":"reasoning.text","text":"**Progressing Through Calculations**\n\nI'm currently deep in the weeds, meticulously working through the financial breakdown for the friends' bill. The fractions and subtractions are taking a bit longer than anticipated, but I'm making steady headway towards a clear solution. Once this is squared away, I'll pivot to fetching that weather data.\n\n","format":"google-gemini-v1","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"To find the","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":" total bill, let's work through the problem step-by-step:\n\n1. **Ana's share","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":":** Ana paid $\\frac{2}{5}$ of the bill. This leaves $\\frac{3}{5}$ of the","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":" bill as the remainder ($1 - \\frac{2}{5} = \\frac{3}{5}$).\n","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"2. **Ben's share:** Ben paid $\\frac{3}{7}$ of the remainder. This means the","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":" rest of the remainder that Cy paid is $\\frac{4}{7}$ of the remainder ($1 - \\frac{3","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"}{7} = \\frac{4}{7}$).\n3. **Cy's share as a fraction of","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":" the total:** Cy paid $\\frac{4}{7}$ of $\\frac{3}{5}$ of the total bill:\n   $$\\frac{4}{7} \\times \\frac{3}{5} = \\frac{12}{35}$$","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"\n4. **Calculate the total:** Since Cy's share of $\\frac{12}{35}$ equals","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":" $\\$36$, we can set up the equation where $T$ is the total bill:\n   $$\\frac{12}{","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"35} \\times T = 36$$\n   $$T = \\frac{36 \\times 3","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"5}{12}$$\n   $$T = 3 \\times 35 = 105$$\n\nThe total bill","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":" was **$105** (Ana paid $42, Ben paid $27, and Cy paid $36).\n\n","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"Now, let's check the weather in Paris.","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null,"reasoning_details":[{"type":"reasoning.encrypted","data":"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.eyJlbmRwb2ludF9zbHVnIjoiZ29vZ2xlL2dlbWluaS00LWFyZ29uLTIwMjYxMDEzfGdvb2dsZS12ZXJ0ZXgvZ2xvYmFsIn0","format":"google-gemini-v1","id":"call_4103045661155125563","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"call_4103045661155125563","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\":\"Paris\"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"STOP"}]}
+
+data: {"id":"gen-1797735175-QGw1ZFheoMEnU1j25NuB","object":"chat.completion.chunk","created":1797735175,"model":"google/gemini-4-argon","provider":"Google","service_tier":"default","choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"STOP"}],"usage":{"prompt_tokens":135,"completion_tokens":864,"total_tokens":999,"cost":0.0176418,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.01782,"upstream_inference_prompt_cost":0.00054,"upstream_inference_completions_cost":0.01728},"completion_tokens_details":{"reasoning_tokens":502,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

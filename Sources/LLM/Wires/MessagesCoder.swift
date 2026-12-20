@@ -11,6 +11,7 @@ enum MessagesCoder: WireCoder {
     typealias Stream = MessagesStream
 
     static let path = "v1/messages"
+    static let headers = ["anthropic-version": "2023-06-01"]
 
     static func body(for request: LLM.Request, streaming: Bool) throws -> Data {
         var body: [String: JSONValue] = try [
@@ -22,7 +23,7 @@ enum MessagesCoder: WireCoder {
 
         // One breakpoint after the system prompt, which other conversations may share, and one
         // that Anthropic moves along as the conversation grows.
-        let breakpoint = cacheControl(request.caching)
+        let breakpoint = request.caching.control
         body["cache_control"] = breakpoint
         if let system = request.system, !system.isEmpty {
             var block: [String: JSONValue] = ["type": .string("text"), "text": .string(system)]
@@ -59,13 +60,6 @@ enum MessagesCoder: WireCoder {
     /// Older and unknown models may refuse that much.
     private static func defaultOutputLimit(_ model: LLM.OpenAICompatibleAPI.ModelName) -> Int {
         model.maxOutputTokens ?? (model.supportsAdaptiveThinking ? 64000 : 16384)
-    }
-
-    private static func cacheControl(_ caching: LLM.Request.Caching) -> JSONValue? {
-        guard case let .automatic(ttl) = caching else { return nil }
-        var control: [String: JSONValue] = ["type": .string("ephemeral")]
-        control["ttl"] = ttl.map { .string($0.rawValue) }
-        return .object(control)
     }
 
     /// Current Claude models return empty thinking unless asked for a summary. Asking also turns

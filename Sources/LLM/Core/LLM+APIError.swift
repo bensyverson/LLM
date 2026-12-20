@@ -5,30 +5,86 @@
 
 import Foundation
 
-extension LLM {
+public extension LLM {
     /// A failed request, in the provider's own words where it gave any.
+    ///
+    /// ``send(_:)`` and ``stream(_:)`` report every failure this way, apart from
+    /// cancellation, which is a `CancellationError`.
     struct APIError: Error, Friendly {
-        enum Kind: String, Friendly {
-            case rateLimited, overloaded, unauthorized, invalidRequest, contextLength,
-                 unsupported, notFound, server, transport, malformedResponse, unknown
+        /// What went wrong, in terms that don't depend on the provider.
+        public enum Kind: String, Friendly {
+            /// Too many requests or tokens. See ``APIError/retryAfter``.
+            case rateLimited
+            /// The provider is too busy.
+            case overloaded
+            /// The API key is missing, wrong or not allowed to do this.
+            case unauthorized
+            /// The provider refused the request as written.
+            case invalidRequest
+            /// The conversation is too long for the model.
+            case contextLength
+            /// The API has no way to do this. Nothing was sent.
+            case unsupported
+            /// No such model or endpoint.
+            case notFound
+            /// The provider failed.
+            case server
+            /// The network failed, or the reply broke off.
+            case transport
+            /// The reply wasn't in the expected format.
+            case malformedResponse
+            /// Something else. See ``APIError/message``.
+            case unknown
         }
 
-        var kind: Kind
-        var message: String
+        /// What went wrong.
+        public var kind: Kind
+        /// The provider's explanation, or the library's if the provider gave none.
+        public var message: String
         /// The HTTP status, or `nil` if the error was raised locally or inside a successful reply.
-        var status: Int?
-        var providerCode: String?
-        var requestID: String?
-        var retryAfter: Duration?
-        var body: String?
+        public var status: Int?
+        /// The provider's own code for the error.
+        public var providerCode: String?
+        /// The provider's id for the request, for support and logs.
+        public var requestID: String?
+        /// How long the provider asks you to wait before trying again.
+        public var retryAfter: Duration?
+        /// The whole reply, for debugging.
+        public var body: String?
+
+        /// Creates an error, for tests and previews.
+        public init(
+            kind: Kind,
+            message: String,
+            status: Int? = nil,
+            providerCode: String? = nil,
+            requestID: String? = nil,
+            retryAfter: Duration? = nil,
+            body: String? = nil,
+        ) {
+            self.kind = kind
+            self.message = message
+            self.status = status
+            self.providerCode = providerCode
+            self.requestID = requestID
+            self.retryAfter = retryAfter
+            self.body = body
+        }
 
         /// Whether the same request might succeed later.
-        var isRetryable: Bool {
+        public var isRetryable: Bool {
             switch kind {
             case .rateLimited, .overloaded, .server, .transport: true
             default: false
             }
         }
+    }
+}
+
+extension LLM.APIError: LocalizedError {
+    /// The same as ``message``.
+    public var errorDescription: String? {
+        message
     }
 }
 
@@ -61,8 +117,8 @@ extension LLM.APIError {
 
 private extension LLM.APIError.Kind {
     init(status: Int, code: String?, message: String?) {
-        // Anthropic has no code for this.
-        if status == 400, message?.hasPrefix("prompt is too long") == true {
+        // Anthropic has no code for this, nor do OpenRouter and vLLM.
+        if status == 400, let message, message.hasPrefix("prompt is too long") || message.contains("maximum context length") {
             self = .contextLength
             return
         }
@@ -91,7 +147,10 @@ private extension LLM.APIError.Kind {
         case "invalid_request_error", "invalid_prompt", "request_too_large": self = .invalidRequest
         case "authentication_error", "permission_error": self = .unauthorized
         case "not_found_error": self = .notFound
-        default: return nil
+        default:
+            // OpenRouter gives an HTTP status as the code of an error inside a successful reply.
+            guard let status = code.flatMap(Int.init), (400 ..< 600).contains(status) else { return nil }
+            self.init(status: status, code: nil, message: nil)
         }
     }
 }

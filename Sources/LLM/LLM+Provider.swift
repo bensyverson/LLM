@@ -20,6 +20,10 @@ public extension LLM {
         case anthropic(apiKey: String, baseURL: URL? = nil)
         /// Sends requests to Mistral's API (`https://api.mistral.ai/`).
         case mistral(apiKey: String)
+        /// Sends requests to OpenRouter (`https://openrouter.ai/api/`), which serves many providers' models.
+        ///
+        /// It has no model tiers, so name a model, such as `google/gemini-4-argon`.
+        case openRouter(apiKey: String)
         /// Sends requests to `localhost:1234`, the default port for LM Studio.
         case lmStudio
         /// Sends requests to `localhost` on the given port.
@@ -30,9 +34,10 @@ public extension LLM {
         /// A conservative chat rate limiter that adapts after the first API response.
         ///
         /// Cloud providers start with safe defaults (50 requests, 40K tokens per minute).
-        /// Local providers are effectively unlimited.
+        /// Local providers are effectively unlimited, and so is OpenRouter, which doesn't
+        /// report limits to adapt to.
         public var chatLimiter: RateLimiter {
-            if isLocal {
+            if isLocal || simpleProvider == .openRouter {
                 return RateLimiter(maxRequests: 100_000, maxTokens: 100_000_000, interval: 60)
             }
             return RateLimiter(maxRequests: 50, maxTokens: 40000, interval: 60)
@@ -68,6 +73,8 @@ public extension LLM {
             OpenAICompatibleAPI.anthropic(apiKey: apiKey, baseURL: baseURL)
         case let .mistral(apiKey):
             OpenAICompatibleAPI.mistral(apiKey: apiKey)
+        case let .openRouter(apiKey):
+            OpenAICompatibleAPI.openRouter(apiKey: apiKey)
         case .lmStudio:
             OpenAICompatibleAPI.localhost(port: 1234)
         case let .other(url, apiKey: apiKey):

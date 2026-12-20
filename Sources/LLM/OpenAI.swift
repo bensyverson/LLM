@@ -22,11 +22,16 @@ public extension LLM {
         /// Use the provided static constants for well-known models, or create
         /// custom identifiers with `ModelName(rawValue:)` for arbitrary model
         /// strings (e.g. when using OpenRouter or other proxy services).
-        public struct ModelName: RawRepresentable, Friendly {
+        public struct ModelName: RawRepresentable, Friendly, ExpressibleByStringLiteral {
             public var rawValue: String
 
             public init(rawValue: String) {
                 self.rawValue = rawValue
+            }
+
+            /// Names a model with a literal, as in `let model: ModelName = "claude-opus-5-5"`.
+            public init(stringLiteral value: String) {
+                self.init(rawValue: value)
             }
 
             // MARK: - Placeholder
@@ -173,6 +178,14 @@ public extension LLM {
         public static func mistral(apiKey: String) -> Self {
             .init(
                 baseURL: URL(string: "https://api.mistral.ai/")!,
+                authMethod: .bearer(apiKey: apiKey),
+            )
+        }
+
+        /// Creates a client configured for OpenRouter's API.
+        public static func openRouter(apiKey: String) -> Self {
+            .init(
+                baseURL: URL(string: "https://openrouter.ai/api/")!,
                 authMethod: .bearer(apiKey: apiKey),
             )
         }

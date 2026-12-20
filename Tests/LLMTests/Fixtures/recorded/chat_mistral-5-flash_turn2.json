@@ -1,0 +1,43 @@
+{
+  "id": "5b82a6430a2a454091d6e966a82b9ed4",
+  "created": 1797735157,
+  "model": "mistral-5-flash",
+  "usage": {
+    "prompt_tokens": 343,
+    "total_tokens": 614,
+    "completion_tokens": 271,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 132
+    },
+    "service_tier": "standard"
+  },
+  "object": "chat.completion",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "tool_calls": null,
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": [
+              {
+                "type": "text",
+                "text": "Now respond with concise careful steps and weather. Make sure no hidden trap? I'll verify: Ana paid 2/5 of bill. Remaining 3/5. Ben paid 3/7 of remainder = 9/35. After Ben, remainder of remainder 4/7 * 3/5 =12/35. Cy 36 =12/35 total, total =105. Check Ana 42, remainder 63, Ben 27, Cy36 sum105. Weather Paris 18C rain. Respond with equations. \"The total bill was $105.\" Then weather. Should mention 18°C, rain. Good."
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "Ana paid \\(\\frac25\\), leaving \\(\\frac35\\) of the bill.\n\nBen paid \\(\\frac37\\) of that remainder:\n\\[\n\\frac37 \\times \\frac35 = \\frac9{35}\n\\]\n\nSo Cy’s share was:\n\\[\n1-\\frac25-\\frac9{35}=\\frac{12}{35}\n\\]\n\nSince Cy paid $36:\n\\[\n\\text{Total}=36 \\div \\frac{12}{35}=\\boxed{\\$105}\n\\]\n\nCheck: Ana paid $42, Ben paid $27, and Cy paid $36; \\(42+27+36=105\\).\n\n**Paris weather:** 18°C with rain."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"I need solve math"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz012"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" carefully then call"}]}]},"finish_reason":null}],"p":"abcdefghijklm"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" weather Paris. Should compute. Let total T"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz01234567"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":". Ana paid 2/5 T"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuv"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":", remainder 3/5 T."}]}]},"finish_reason":null}],"p":"abcdefghijklmnopq"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" Ben paid 3/7 of remainder ="}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxy"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" 3/7 * 3/5"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz01"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" T = 9/35 T. Cy paid"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuv"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" remainder after Ben = 4/7 of remainder"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxy"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" = 4/7*3/5 T"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuv"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" =12/35 T =36."}]}]},"finish_reason":null}],"p":"abcdefg"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" T=36*35/12="}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz0123"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"3*35=105. Check Ana"}]}]},"finish_reason":null}],"p":"abcdefg"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" 42, remainder 63, Ben 27"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrs"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":", Cy36, total 105."}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz0123456789"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" Then call get_weather Paris. Should have"}]}]},"finish_reason":null}],"p":"abcdefghi"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" tool. Could present calculations then call. User"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopq"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" says work out total carefully, then call get_"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrs"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"weather for Paris. I should perhaps do math in"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" response and tool call. I can call the tool with"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrst"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" brief explanation and then call. Should have"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz0123456"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" tool result then respond. I should ensure"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxy"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" sequence: work out total carefully, then call."}]}]},"finish_reason":null}],"p":"abc"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" I can write \"Ana leaves 3/5..."}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz0123456"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" Cy's share... total $105. Now"}]}]},"finish_reason":null}],"p":"abcde"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" I'll check Paris weather.\" Then call"}]}]},"finish_reason":null}],"p":"abcdefghijklmnopqrstuv"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" get_weather. After result report."}]}]},"finish_reason":null}],"p":"abcde"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" I'll do."}]},{"type":"text","text":"Ana paid \\(\\"}]},"finish_reason":null}],"p":"abcd"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":"frac25\\) of the total, leaving \\(\\"},"finish_reason":null}],"p":"abcdefghi"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":"frac35\\). Ben paid \\(\\frac37\\) of"},"finish_reason":null}],"p":"abcdefghijklmnop"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":" that remainder, so Cy paid the other"},"finish_reason":null}],"p":"abc"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":" \\(\\frac47\\):\n\n\\[\n\\text{Cy's"},"finish_reason":null}],"p":"a"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":" share}=\\frac47 \\times \\frac"},"finish_reason":null}],"p":"abcdefghijklmnopqrst"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":"35=\\frac{12}{35}\n\\"},"finish_reason":null}],"p":"abc"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":"]\n\nSince Cy paid \\$36, the"},"finish_reason":null}],"p":"abcdefghijklmnopqrs"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":" total bill was:\n\n\\[\n36 \\"},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":"div \\frac{12}{35}="},"finish_reason":null}],"p":"abcdefghijklmnopqrst"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":"36 \\times \\frac{35}{12}=\\"},"finish_reason":null}],"p":"abcdef"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":"boxed{\\$105}\n\\]\n\nCheck"},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":": Ana paid \\$42, leaving \\$63;"},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz01234"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":" Ben paid \\(\\frac37 \\times 63=\\$"},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwx"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":"27\\); and Cy paid \\$36."},"finish_reason":null}],"p":"abcdefghijklmnopq"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":" Now I’ll look up the weather in"},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwx"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"content":" Paris."},"finish_reason":null}],"p":"abcdefghijklmnopqrstuvwxyz012345678"}
+
+data: {"id":"8638ebb026e94230a9388e058698ad8f","object":"chat.completion.chunk","created":1797735159,"model":"mistral-5-flash","choices":[{"index":0,"delta":{"tool_calls":[{"id":"xS7X2JJxG","type":"function","function":{"name":"get_weather","arguments":"{\"city\": \"Paris\"}"},"index":0}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":128,"total_tokens":519,"completion_tokens":391,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":237},"service_tier":"standard"},"p":"abcdefghijklmn"}
+
+data: [DONE]
+

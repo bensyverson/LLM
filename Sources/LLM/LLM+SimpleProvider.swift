@@ -14,6 +14,7 @@ public extension LLM {
         case openAI
         case anthropic(baseURL: URL? = nil)
         case mistral
+        case openRouter
         case lmStudio
         case localhost(port: Int)
         case other(URL)
@@ -27,6 +28,8 @@ public extension LLM {
                 .anthropic(apiKey: apiKey, baseURL: baseURL)
             case .mistral:
                 .mistral(apiKey: apiKey)
+            case .openRouter:
+                .openRouter(apiKey: apiKey)
             case .lmStudio:
                 .lmStudio
             case let .localhost(port: port):
@@ -48,6 +51,8 @@ public extension LLM.Provider {
             .anthropic(baseURL: baseURL)
         case .mistral(apiKey: _):
             .mistral
+        case .openRouter(apiKey: _):
+            .openRouter
         case .lmStudio:
             .lmStudio
         case let .localhost(port: port):
@@ -59,7 +64,9 @@ public extension LLM.Provider {
 
     /// Whether this provider sends requests to Anthropic's API.
     var isAnthropic: Bool {
-        if case .anthropic = simpleProvider { return true }
+        if case .anthropic = simpleProvider {
+            return true
+        }
         return false
     }
 

@@ -16,7 +16,7 @@ extension LLM.Block: Codable {
         case type, text, phase, data, mediaType, title, toolCall, toolResult, replay, opaque
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         switch try container.decode(Kind.self, forKey: .type) {
         case .text:
@@ -49,7 +49,7 @@ extension LLM.Block: Codable {
         }
     }
 
-    func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case let .text(text, phase):

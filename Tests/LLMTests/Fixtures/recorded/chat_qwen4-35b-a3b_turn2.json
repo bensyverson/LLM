@@ -1,0 +1,70 @@
+{
+  "id": "chatcmpl-ced48756e6b007081f540fb053fad4af",
+  "object": "chat.completion",
+  "created": 1797735158,
+  "model": "local/qwen4-35b-a3b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "**Answer: the total bill was $105.**\n\nAnd the weather in Paris right now: **18 °C with rain** — so someone should probably grab an umbrella (and maybe offer to cover Ana's 2/5 share as a goodwill gesture)."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 595,
+    "completion_tokens": 57,
+    "total_tokens": 652,
+    "prompt_tokens_details": {
+      "cached_tokens": 576,
+      "prefix_tokens": 576,
+      "state_source": "memory",
+      "lost_state": false,
+      "reuse_end": "prefix_end",
+      "reuse_end_tokens": 576
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "metrics": {
+    "prefill": {
+      "tokens": 19
+    },
+    "decode": {
+      "tokens": 56
+    },
+    "request_latency": {
+      "start_to_first_token_ms": 33.316,
+      "first_token_to_done_ms": 635.12,
+      "wall_ms": 690.796,
+      "ttft_ms": 55.676000000000045,
+      "queue_to_start_ms": 22.360000000000042,
+      "stream_tokens_per_second": 88.17231389343746
+    },
+    "cache": {
+      "status": "hit",
+      "matched_tokens": 576,
+      "deduplicated_tokens": 0,
+      "lane": 0
+    },
+    "speculation": {
+      "drafted_tokens": 103,
+      "accepted_draft_tokens": 38,
+      "cycles": 18
+    }
+  },
+  "timings": {
+    "prompt_n": 595,
+    "prompt_ms": 33.316,
+    "prompt_per_second": 570.2965542081882,
+    "predicted_n": 57,
+    "predicted_ms": 635.12,
+    "predicted_per_second": 88.17231389343746,
+    "cache_n": 576,
+    "draft_n": 103,
+    "draft_n_accepted": 38
+  }
+}

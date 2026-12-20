@@ -1,6 +1,6 @@
 # LLM modernization plan
 
-Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 3 are done and accepted (2026-12-19). Next: Phase 4, approved; start with section 16.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
+Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 4 are done and accepted (2026-12-19). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
 
 ## 1. Verdict on the hypothesis
 
@@ -443,6 +443,20 @@ Found while implementing Phase 3:
 - Not kept on replay: a text block's `citations` and a tool call's `caller`. Both need features the library doesn't offer.
 - Live check: `LLM_LIVE_TESTS=1 ANTHROPIC_API_KEY=... swift test --filter LiveTests`. Passed on Opus 5.5 and Sonnet 5.5, two turns each with thinking replayed, whole and streamed. Images, PDFs and refusals are tested offline only.
 
+Found while implementing Phase 4:
+
+- **`send` streams and collects** (owner agreed 2026-12-19, having seen Qwen think for 30 minutes). `LLM.body(for:provider:)` gives the non-streaming body, for batches.
+- One Chat Completions coder serves four dialects (`Wires/ChatDialect.swift`): standard, OpenAI, OpenRouter, Mistral. They read replies alike. They differ in the effort field, the output limit's name, the PDF shape, and whose reasoning they take back.
+- **Replayed reasoning is filtered by dialect as well as by wire**, because four providers share `chatCompletions` and a conversation can move between them. `Opaque.json` holds either a content part (it has a `type`) or members of the assistant message.
+- An assistant turn holding only reasoning is dropped on this format.
+- Claude through OpenRouter caches nothing unless sent `cache_control`; with it, the second call read 7,664 of 7,668 tokens from cache (observed). Sent for `anthropic/` models only.
+- OpenRouter has no way to hide reasoning without also losing what replay needs, so `reasoningDisplay: .omitted` changes nothing there.
+- Observed: PDFs need `document_url` on Mistral (the usual `file` part is a 422); images inside tool results work on OpenRouter's Gemini, Mistral and Qwen; Mistral accepts other providers' tool call ids.
+- **Rate limits:** OpenRouter reports none, so its limiter is effectively off. Mistral reports them under names the library didn't read, which held every Mistral caller, old API included, to 40,000 tokens a minute. Now read.
+- **Linux timeouts, from reading async-http-client's source, not run:** the 300-second limit covers only the wait for headers. After that the shared client gives up after 90 seconds without data, whatever `timeout` says. A slow first token would fail there, so decide about a client of our own when Linux is tested.
+- `AsyncThrowingStream` ends quietly in a cancelled task, so a cancelled reader sees no `.completed`; `send` throws `CancellationError`. This replaces "both surface `CancellationError`" in section 8.
+- Live check: the command is at the top of `T/Live/PublicLiveTests.swift`. Passed on Gemini 4 Argon and Claude Sonnet 5.5 through OpenRouter, mistral-5-flash, local Qwen, gpt-6-luna and claude-haiku-5-5: two turns each, whole and streamed.
+
 ## 15. Handoff notes
 
 Context from the planning session that is not stated elsewhere:
@@ -467,56 +481,29 @@ The first line is verbatim. The other two show the shapes: the visible answer st
 
 To reproduce the bug through the library, stream "What is 17*23?" with `.mistral` and `modelType: .flagship`: no text arrives and there is no error. `streamChat` is actor-isolated, so call it with `await`.
 
-## 16. Starting Phase 4
+## 16. After Phase 4
 
-Phase 4 adds the Chat Completions coder, `.openRouter`, Mistral and local servers, then makes the new API public with a DocC guide. The owner approved it, small paid OpenRouter and Mistral calls included, on 2026-12-19. Nothing of it has been started. Work is on the local branch `llm-modernization`, which has not been pushed; the owner normally works on `main`.
+Phases 0 to 4 are done, on the local branch `llm-modernization`, not pushed. The new API is public: `LLM+Send.swift`, `Core/`, and the guide `SendingRequests.md`.
 
-### What exists
+### Next
 
-Everything in the new core is internal. Paths are under `S/`.
-
-| Where | What |
-|---|---|
-| `Core/` | `Request`, `Message`, `Block` (hand-written Codable in its own file), `Response`, `Event`, `Usage`, `Effort`, `StopReason`, `Phase`, `APIError`, `[Message].droppingReasoning()` |
-| `Wires/WireCoder.swift` | The two protocols a format implements, `WireCoder` and `ReplyStream`, and `ThoughtSeparator` |
-| `Wires/Responses*`, `Wires/Messages*` | The two finished formats: body, `+Reply`, `Stream`. Copy the Messages files' structure |
-| `LLM+Sending.swift` | `send(_:through:)` and `stream(_:through:onEvent:)`, shared by every format |
-| `Transport/` | The network seam. Tests use `FakeTransport` in `T/Responses/` with `recording(_:)` and `parsed(_:)` |
-| `LLM+ResponsesReroute.swift` | The old API's one use of the new core |
-
-### Work, in order
-
-1. Record fixtures with a new probe in `scripts/probe-providers.py` (copy `messages`): a two-turn tool loop, whole and streamed, for Gemini 4 through OpenRouter, Mistral 5 and the local Qwen. `recorded/mistral-*` has single turns already.
-2. Write the failing tests, then `ChatCompletionsCoder`. Rows for phase 4 in section 11 and "Reasoning: what callers can see" in section 4 list what it must do. Observed shapes are in section 15 and the findings file.
-3. Add `Provider.openRouter(apiKey:)` and its `SimpleProvider` mirror. Operator has no switch over `Provider` that this breaks (searched).
-4. Add `Request.wire` and choose the format per section 6. Audio stays for Phase 7.
-5. Add the public `send(_:)` and `stream(_:)`. They still need what the internal ones leave out:
-   - waiting on `chatRateLimiter` before sending, as the old methods do;
-   - turning `URLError` and other raw network errors into `APIError(.transport)`, and cancellation into `CancellationError`;
-   - yielding `.completed`, and cancelling the request when the stream is dropped.
-6. Make the types public with full DocC comments, add `ModelName: ExpressibleByStringLiteral`, write the guide and link it from `LLM.md` and the README.
-7. Run the Operator check: new public names under `LLM` must not collide with its aliases (`O/TypeAliases.swift`).
-
-### Questions to put to the owner
-
-- **Long replies without streaming.** `timeout` defaults to 120 seconds without data, and a non-streaming reply sends nothing until it is done. With high effort and the 64,000 limit, `send` could time out on a healthy request (reasoned, not observed). Suggestion: have the public `send` stream underneath and collect, which the tests already show gives the same response.
-- **What to do without the local server.** It did not answer on port 8080 on 2026-12-19. The Qwen checks need it running.
+Phases 5 (catalogs), 6 (decisions) and 7 (audio) don't depend on each other. Phase 8 is deprecations. The owner hasn't chosen an order.
 
 ### Checks
 
-Run independent ones side by side; build first so they don't compete.
+Build first, then run the rest side by side.
 
 ```sh
 swift build --build-tests
 swift test --skip-build --quiet
 scripts/check-operator.sh
 swiftformat . --lint          # 15 files fail, and did before this work; none may be new
-LLM_LIVE_TESTS=1 swift test --filter LiveTests   # paid; needs the keys from .env exported
+LLM_LIVE_TESTS=1 LLM_LOCAL_PORT=8080 swift test --filter Live   # paid; needs the keys from .env exported
 ```
 
 Lint and tests are described as pre-commit hooks in `AGENTS.md`, but no hook is installed in this clone.
 
-### Still open from earlier phases
+### Still open
 
 - Nothing for Linux has been compiled, including the streaming half of `NetworkTransport`. Do this before pushing.
 - Images, PDFs and refusals on Responses and Messages are tested offline only.

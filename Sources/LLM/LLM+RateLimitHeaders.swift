@@ -26,9 +26,10 @@ public extension LLM {
 
         /// Parses rate limit information from an HTTP response's headers.
         ///
-        /// Handles both header formats:
+        /// Handles these header formats:
         /// - **Anthropic:** `anthropic-ratelimit-requests-limit`, `anthropic-ratelimit-tokens-limit`, etc.
         /// - **OpenAI:** `x-ratelimit-limit-requests`, `x-ratelimit-limit-tokens`, etc.
+        /// - **Mistral:** `x-ratelimit-limit-req-minute`, `x-ratelimit-limit-tokens-minute`, etc.
         ///
         /// - Parameters:
         ///   - response: The HTTP response containing rate limit headers.
@@ -58,10 +59,10 @@ public extension LLM {
                     tokensRemaining: tokRemaining,
                 )
             } else {
-                let reqLimit = intHeader("x-ratelimit-limit-requests")
-                let tokLimit = intHeader("x-ratelimit-limit-tokens")
-                let reqRemaining = intHeader("x-ratelimit-remaining-requests")
-                let tokRemaining = intHeader("x-ratelimit-remaining-tokens")
+                let reqLimit = intHeader("x-ratelimit-limit-requests") ?? intHeader("x-ratelimit-limit-req-minute")
+                let tokLimit = intHeader("x-ratelimit-limit-tokens") ?? intHeader("x-ratelimit-limit-tokens-minute")
+                let reqRemaining = intHeader("x-ratelimit-remaining-requests") ?? intHeader("x-ratelimit-remaining-req-minute")
+                let tokRemaining = intHeader("x-ratelimit-remaining-tokens") ?? intHeader("x-ratelimit-remaining-tokens-minute")
 
                 guard reqLimit != nil || tokLimit != nil else { return nil }
 
@@ -108,10 +109,10 @@ public extension LLM {
                     tokensRemaining: tokRemaining,
                 )
             } else {
-                let reqLimit = intHeader("x-ratelimit-limit-requests")
-                let tokLimit = intHeader("x-ratelimit-limit-tokens")
-                let reqRemaining = intHeader("x-ratelimit-remaining-requests")
-                let tokRemaining = intHeader("x-ratelimit-remaining-tokens")
+                let reqLimit = intHeader("x-ratelimit-limit-requests") ?? intHeader("x-ratelimit-limit-req-minute")
+                let tokLimit = intHeader("x-ratelimit-limit-tokens") ?? intHeader("x-ratelimit-limit-tokens-minute")
+                let reqRemaining = intHeader("x-ratelimit-remaining-requests") ?? intHeader("x-ratelimit-remaining-req-minute")
+                let tokRemaining = intHeader("x-ratelimit-remaining-tokens") ?? intHeader("x-ratelimit-remaining-tokens-minute")
 
                 guard reqLimit != nil || tokLimit != nil else { return nil }
 

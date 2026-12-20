@@ -52,7 +52,7 @@ struct HTTPReply: Friendly {
     }
 
     var requestID: String? {
-        self["x-request-id"] ?? self["request-id"]
+        ["x-request-id", "request-id", "x-generation-id", "mistral-correlation-id"].lazy.compactMap { self[$0] }.first
     }
 }
 

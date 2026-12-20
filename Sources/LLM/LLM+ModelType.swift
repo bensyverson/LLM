@@ -67,6 +67,8 @@ public extension LLM.Provider {
             case .flagship:
                 LLM.OpenAICompatibleAPI.ModelName(rawValue: "mistral-large-4")
             }
+        case .openRouter(apiKey: _):
+            .placeholder
         case .lmStudio:
             .placeholder
         case .localhost(port: _):

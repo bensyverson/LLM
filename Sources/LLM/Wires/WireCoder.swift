@@ -12,6 +12,9 @@ protocol WireCoder {
     /// The endpoint, relative to the provider's base URL.
     static var path: String { get }
 
+    /// Headers the format needs, whichever provider serves it.
+    static var headers: [String: String] { get }
+
     /// The exact bytes to post.
     static func body(for request: LLM.Request, streaming: Bool) throws -> Data
 
@@ -31,6 +34,20 @@ protocol ReplyStream {
     ///
     /// - Throws: ``LLM/APIError`` if the event reports that the reply failed.
     mutating func receive(_ payload: String) throws -> [LLM.Event]
+
+    /// Called when the stream ends without having completed the reply. Formats with no final
+    /// event complete it here, if enough of it arrived.
+    mutating func close() throws
+}
+
+extension WireCoder {
+    static var headers: [String: String] {
+        [:]
+    }
+}
+
+extension ReplyStream {
+    mutating func close() throws {}
 }
 
 /// Puts a blank line before each new thought, matching ``LLM/Response/reasoning``.

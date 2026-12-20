@@ -12,6 +12,8 @@ management so you can focus on building your application.
 
 - **OpenAI** - GPT
 - **Anthropic** - Claude
+- **OpenRouter** - Gemini and many others
+- **Mistral**
 - **LM Studio** and **localhost** — Local models
 - **Any OpenAI-compatible API** — Ollama, vLLM, Azure OpenAI, etc
 
@@ -28,8 +30,11 @@ management so you can focus on building your application.
 ### Essentials
 
 - <doc:GettingStarted>
+- <doc:SendingRequests>
 - ``LLM/LLM``
 - ``LLM/LLM/Provider``
+- ``LLM/LLM/send(_:)``
+- ``LLM/LLM/stream(_:)``
 
 ### Chat and Conversations
 

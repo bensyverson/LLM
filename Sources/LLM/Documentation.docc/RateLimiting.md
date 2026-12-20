@@ -27,6 +27,7 @@ automatically** by reading rate limit headers from API responses.
 |----------|---------------------|--------------------|
 | OpenAI | `x-ratelimit-limit-requests` | `x-ratelimit-limit-tokens` |
 | Anthropic | `anthropic-ratelimit-requests-limit` | `anthropic-ratelimit-tokens-limit` |
+| Mistral | `x-ratelimit-limit-req-minute` | `x-ratelimit-limit-tokens-minute` |
 
 ### Custom rate limiters
 
@@ -52,3 +53,8 @@ if the provider's response headers indicate different limits.
 
 Local providers (`.lmStudio`, `.localhost`) use permissive defaults that effectively
 disable rate limiting, since local inference servers typically have no rate limits.
+
+### OpenRouter
+
+`.openRouter` uses the same permissive defaults, because OpenRouter doesn't report limits to
+adapt to. If you do reach one, you get an ``LLM/LLM/APIError`` whose kind is `rateLimited`.

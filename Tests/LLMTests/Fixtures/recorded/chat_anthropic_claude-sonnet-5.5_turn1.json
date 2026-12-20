@@ -1,0 +1,66 @@
+{
+  "id": "gen-1797735156-jxlGAh8dd7iQFXmXDPDS",
+  "object": "chat.completion",
+  "created": 1797735156,
+  "model": "anthropic/claude-sonnet-5.5",
+  "provider": "Claude Platform on AWS",
+  "system_fingerprint": null,
+  "service_tier": "default",
+  "choices": [
+    {
+      "index": 0,
+      "logprobs": null,
+      "finish_reason": "tool_calls",
+      "native_finish_reason": "tool_use",
+      "message": {
+        "role": "assistant",
+        "content": "Let T be the total bill.\n\n- Ana paid 2/5 of T, so the remainder is 3/5 T.\n- Ben paid 3/7 of the remainder, which is (3/7)(3/5)T = 9/35 T.\n- Cy paid the other 4/7 of the remainder, which is (4/7)(3/5)T = 12/35 T.\n\nCy paid $36, so 12/35 T = 36. That gives T = 36 × 35/12 = **$105**.\n\nCheck: Ana paid $42, leaving $63. Ben paid 3/7 of $63, which is $27. Cy paid $63 − $27 = $36, which matches.\n\nNow I'll get the weather for Paris.",
+        "refusal": null,
+        "reasoning": "I'm working out the total from the shares: Ana paid 2/5, leaving 3/5; Ben paid 3/7 of that, 9/35 of the total; Cy paid 4/7 of the remainder, 12/35, which equals 36, so the total comes to 105. Next I'll call get_weather for Paris.\n\n",
+        "tool_calls": [
+          {
+            "type": "function",
+            "index": 0,
+            "id": "toolu_017TVZQTqkqQ496skDu5Lo6Z",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\": \"Paris\"}"
+            }
+          }
+        ],
+        "reasoning_details": [
+          {
+            "type": "reasoning.text",
+            "text": "I'm working out the total from the shares: Ana paid 2/5, leaving 3/5; Ben paid 3/7 of that, 9/35 of the total; Cy paid 4/7 of the remainder, 12/35, which equals 36, so the total comes to 105. Next I'll call get_weather for Paris.\n\n",
+            "format": "anthropic-claude-v1",
+            "index": 0,
+            "signature": "CAQSsQYKEAgkGAI4AUIIdGhpbmtpbmcSDHm0hry9vU8eKvKl8BoMwV39s8RYQcJJyqEnIjDA7xXI1GvhXDd1HoxpzvduqBQSmJaJ6YHMNdkAWKz5S3XuZA1q2lP3VAs4dUmDFC0qzgX44KN8DBOs/kTJIeMk5Ocbb5UXr2aI61UlNhgSsI6/6o+KfXcQCg4WHHiJ8UuV1lcF0Z+pRzIlriLfQfwLtDq+aCrALr1ag8T7ihFkxz3l/yg+/NRkgiFqdkCAa9SuZIafnoScjd9rAHbFWba56fnbwqDwcXYvS9YF2BqJr0GME3EzfjLBQd9Rg0htGl3lIKhx3g3Ja8IgYXzGIE4vplpmb3JRqoDsfWj3PFSuiwEx1HWhl8YFXXV/X690JBoXxQ64ztB3R24PtpU0OpcnTIbw2b1jVgcSeqKSg2tuxSJVlV692zQZcFT5tZuwGMJ2rmsjEX4Nl7UIYARkA4S2OK2BW2l+OEVGAy+0XK7Oc10clZseWSvihUaTlxrV7y7ByIQs9U70bfDrIJqA9JmQBO0NkXJ9MbpFnOcRXGBByX9NCpwnc/wOcF4LNUXO9cLW8z8jKhLIVX0KZSZpL8iynlyWbutn+GRQ6KtQVitI9epJKaXAnr+WWVFqj4gHsiroex+4uKOHknlVsMK5ypvb5OSJvi2I30JBdC6YqctuDVqIPM2TXnUReT6NEhUORk8TXBImE5iEpp8jUsocZmqIGZLInEQkWRylagdk+rzDcbpgAHyI837uuKyIX0rVuRdLYQ4QOLx0DpdSJBnw7DIF4/mEgSWsvxbb1csgSjJDor3nQSDZ8nuVUfX1D9OQ8KzECAU9XbkJ0wRnf5O6lqyhyi0n3n1AaX5O5T8rDdRdCHiGzHlpCw5j5BSy67eYF14kselbDAP2Cf5NZwJMU8HGFWuVxuHchL+7+b3mGwevqCMXLdGKVoRRED/nUJ4CFh4FsoBpNF+WY0kLkrMxcRDFsuNRVEv0Yxj4V44rqX/t8jyblZJQ44NaoDXremKN+4IA+9Yk67o/1ENolDY7WKEkmdZ8YA0YeYKF157FBO6RsOIa7GHGmGGUhyVAxUq7q6+OGAE=.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS41LTIwMjYwOTI4fGNsYXVkZS1vbi1hd3MifQ"
+          }
+        ]
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 443,
+    "completion_tokens": 373,
+    "total_tokens": 816,
+    "cost": 0.00456984,
+    "is_byok": false,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0,
+      "audio_tokens": 0,
+      "video_tokens": 0
+    },
+    "cost_details": {
+      "upstream_inference_cost": 0.004616,
+      "upstream_inference_prompt_cost": 0.000886,
+      "upstream_inference_completions_cost": 0.00373
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 93,
+      "image_tokens": 0,
+      "audio_tokens": 0
+    }
+  }
+}
