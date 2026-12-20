@@ -8,6 +8,9 @@
 import Foundation
 @testable import LLM
 import Testing
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 // MARK: - RateLimitInfo Parsing: Anthropic Headers
 
