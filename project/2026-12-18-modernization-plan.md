@@ -540,7 +540,7 @@ Phases 0 to 7, the Linux fixes and the migration guide are committed on the loca
 
 ### Next
 
-1. A full code review of the branch, then push.
+1. Push, once the owner agrees. The full review is done: see [the handoff](2026-12-20-handoff.md).
 2. Move Operator to the new API, as its own project. Start it by setting up the shared rules there (the owner asked, 2026-12-20): `agents init github.com/bensyverson/agents-md`, enable the modules LLM uses, then cut its `AGENTS.md` head down to what is specific to Operator, as LLM's commit `7c2ad14` did.
 3. Deprecation warnings, once Operator has moved. Try them on a small part first (section 12).
 
@@ -559,7 +559,6 @@ swiftformat . --lint
 LLM_LIVE_TESTS=1 LLM_LOCAL_PORT=8080 swift test --filter Live   # paid; needs the keys from .env exported
 ```
 
-Lint and tests are described as pre-commit hooks in `AGENTS.md`, but no hook is installed in this clone.
 
 ### Still open
 

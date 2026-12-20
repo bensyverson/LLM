@@ -30,6 +30,7 @@ Review baseline: 2026-12-20T00:00:00Z
 - **Linux:** `scripts/test-linux.sh`, before a push and after touching streaming, networking or platform checks. It uses Apple's `container`.
 - **Operator:** `scripts/check-operator.sh` builds and tests it against this working tree. Run it before a push and after touching the original API.
 - **Docs:** `swift package generate-documentation --target LLM`.
+- **Build cost, for sizing a fan-out:** a first build in a fresh worktree takes about 30 seconds, four at once included. Only one agent at a time should run the Linux script.
 - **Live tests** call real providers and cost money, so they are off by default. Keep them small. Export the keys from `.env` (git-ignored, never printed), then run `LLM_LIVE_TESTS=1 LLM_LOCAL_PORT=8080 swift test --filter Live`.
 
 ## Local rulings

@@ -49,9 +49,14 @@ private final class ProbeServer: Sendable {
     }
 
     let port: Int
-    private let listener: Int32
     private let received = Mutex<[String]>([])
-    private let isOpen = Atomic(true)
+    private let state = State()
+
+    /// What the listening thread shares with the server, and may outlive it with.
+    private final class State: Sendable {
+        let isStopping = Atomic(false)
+        let closed = DispatchSemaphore(value: 0)
+    }
 
     var url: URL {
         URL(string: "http://127.0.0.1:\(port)/")!
@@ -63,14 +68,8 @@ private final class ProbeServer: Sendable {
     }
 
     init(_ answer: @escaping @Sendable (Connection) -> Void) {
-        #if canImport(Glibc)
-            let descriptor = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
-        #else
-            let descriptor = socket(AF_INET, SOCK_STREAM, 0)
-        #endif
-        var address = sockaddr_in()
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let descriptor = Self.makeSocket()
+        var address = Self.address(port: 0)
         var size = socklen_t(MemoryLayout<sockaddr_in>.size)
         withUnsafeMutablePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { generic in
@@ -79,12 +78,21 @@ private final class ProbeServer: Sendable {
                 precondition(getsockname(descriptor, generic, &size) == 0)
             }
         }
-        listener = descriptor
         port = Int(UInt16(bigEndian: address.sin_port))
-        Thread.detachNewThread { [weak self] in
+        Thread.detachNewThread { [weak self, state] in
+            // Only this thread closes the listener. Closed from another one, its number could already
+            // belong to another test's server, whose connections this loop would then take.
+            defer {
+                close(descriptor)
+                state.closed.signal()
+            }
             while true {
                 let socket = accept(descriptor, nil, nil)
                 guard socket >= 0 else { return }
+                guard !state.isStopping.load(ordering: .acquiring) else {
+                    close(socket)
+                    return
+                }
                 #if !canImport(Glibc)
                     var on: Int32 = 1
                     setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
@@ -104,12 +112,38 @@ private final class ProbeServer: Sendable {
         stop()
     }
 
-    /// Stops answering, which frees the port.
+    /// Stops answering, and returns once the port is free.
+    ///
+    /// Call this at the end of a test, in a `defer`. Otherwise Swift may release the server as soon as its
+    /// address has been read, before anything has connected.
     func stop() {
-        if isOpen.exchange(false, ordering: .relaxed) {
-            shutdown(listener, Int32(SHUT_RDWR))
-            close(listener)
+        guard !state.isStopping.exchange(true, ordering: .acquiringAndReleasing) else { return }
+        // A connection of our own wakes the thread on every platform, which shutting the socket down doesn't.
+        let waker = Self.makeSocket()
+        var address = Self.address(port: in_port_t(port).bigEndian)
+        withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { generic in
+                _ = connect(waker, generic, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
         }
+        state.closed.wait()
+        close(waker)
+    }
+
+    private static func makeSocket() -> Int32 {
+        #if canImport(Glibc)
+            socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+        #else
+            socket(AF_INET, SOCK_STREAM, 0)
+        #endif
+    }
+
+    private static func address(port: in_port_t) -> sockaddr_in {
+        var address = sockaddr_in()
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = port
+        return address
     }
 
     private static func read(_ socket: Int32) -> String? {
@@ -254,6 +288,7 @@ struct FailureProbes {
             connection.write("HTTP/1.1 500 Oops\r\nConnection: close\r\n\r\n{\"error\":\n")
             _ = connection.waitForClose(seconds: 8)
         }
+        defer { server.stop() }
         let task = Task { try await LLM(provider: .other(server.url, apiKey: nil)).send(hello) }
         try await Task.sleep(for: .milliseconds(500))
         task.cancel()
@@ -318,6 +353,7 @@ struct FailureProbes {
 
     @Test(arguments: Call.allCases, [false, true]) fileprivate func `white space around a key is ignored`(call: Call, anthropic: Bool) async {
         let server = ProbeServer { $0.write("HTTP/1.1 401 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") }
+        defer { server.stop() }
         let key = " sk-secret\r\n"
         let llm = LLM(provider: anthropic ? .anthropic(apiKey: key, baseURL: server.url) : .other(server.url, apiKey: key))
         let error = await failure { try await call.run(llm) }
@@ -329,6 +365,7 @@ struct FailureProbes {
     @Test(arguments: Call.allCases, ["sk-\nsecret", "sk-\u{1}secret", "sk-\r\nX-Evil: secret"])
     fileprivate func `a key that can't be sent stays out of the error`(call: Call, key: String) async {
         let server = ProbeServer { $0.write("HTTP/1.1 401 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") }
+        defer { server.stop() }
         let error = await failure { try await call.run(LLM(provider: .other(server.url, apiKey: key))) }
         #expect(error != nil)
         #expect(!"\(String(describing: error))".contains("secret"), "\(String(describing: error))")
@@ -339,6 +376,7 @@ struct FailureProbes {
             let body = #"{"error":{"message":"Bad key"}}"#
             $0.write("HTTP/1.1 401 No\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)")
         }
+        defer { server.stop() }
         let error = await failure { try await LLM(provider: .other(server.url, apiKey: "k")).embedding(input: "x") }
         guard case .badResponseCode(401) = error as? LLM.OpenAICompatibleAPI.OpenAIError else {
             Issue.record("\(String(describing: error))")
@@ -350,6 +388,7 @@ struct FailureProbes {
         let server = ProbeServer {
             $0.write("HTTP/1.1 401 No\r\nWWW-Authenticate: Bearer\r\nContent-Length: 7\r\nConnection: close\r\n\r\nBad key")
         }
+        defer { server.stop() }
         let error = await failure { try await LLM(provider: .other(server.url, apiKey: "k")).models() } as? LLM.APIError
         #expect(error?.status == 401)
         #expect(error?.message == "Bad key")
@@ -367,6 +406,7 @@ struct StreamProbes {
 
     @Test func `the new API reports a reply that breaks off`() async {
         let server = ProbeServer { $0.write(head + chunk("The answer is not")) }
+        defer { server.stop() }
         let error = await failure { try await LLM(provider: .other(server.url, apiKey: nil)).send(hello) } as? LLM.APIError
         #expect(error?.kind == .transport)
     }
@@ -374,6 +414,7 @@ struct StreamProbes {
     /// What the original API says about a reply, and the warnings it came with.
     private func original(_ events: String, anthropic: Bool) async throws -> (text: String?, warnings: [String])? {
         let server = ProbeServer { $0.write(head + events) }
+        defer { server.stop() }
         let llm = LLM(provider: anthropic ? .anthropic(apiKey: "k", baseURL: server.url) : .other(server.url, apiKey: nil))
         var result: (String?, [String])?
         for try await event in await llm.streamConversation(systemPrompt: "", userMessage: "Hi") {
@@ -413,6 +454,7 @@ struct StreamProbes {
             + "data:\"delta\":{\"content\":\"a\"}}]}\r\n\r\n" + chunk("b", finish: "stop").replacingOccurrences(of: "\n", with: "\r\n")
             + "data:[DONE]"
         let server = ProbeServer { $0.write(head + body) }
+        defer { server.stop() }
         let response = try await LLM(provider: .other(server.url, apiKey: nil)).send(hello)
         #expect(response.text == "ab", "\(response.warnings)")
     }
@@ -427,6 +469,7 @@ struct StreamProbes {
             }
             connection.write((call.streams ? "\n" : "") + call.reply)
         }
+        defer { server.stop() }
         try await call.run(LLM(provider: .other(server.url, apiKey: nil), timeout: 1))
     }
 
@@ -437,6 +480,7 @@ struct StreamProbes {
             }
             _ = connection.waitForClose(seconds: 20)
         }
+        defer { server.stop() }
         let start = ContinuousClock.now
         let error = await failure { try await limited { try await call.run(LLM(provider: .other(server.url, apiKey: nil), timeout: 0.3)) } }
         #expect(error != nil)
@@ -452,6 +496,7 @@ struct StreamProbes {
 
     @Test func `a server that isn't there fails at once`() async {
         let server = ProbeServer { _ in }
+        defer { server.stop() }
         let url = server.url
         server.stop()
         for call in Call.allCases {
@@ -473,6 +518,7 @@ struct StreamProbes {
             }
             connection.write(chunk("", finish: "stop") + "data: [DONE]\n\n")
         }
+        defer { server.stop() }
         let llm = LLM(provider: .other(server.url, apiKey: nil), timeout: 1)
         let failures = await withTaskGroup(of: String?.self) { group in
             for _ in 0 ..< 10 {
@@ -494,6 +540,7 @@ struct StreamProbes {
                 }
                 connection.write(head + Call.send.reply)
             }
+            defer { server.stop() }
             let llm = LLM(provider: .other(server.url, apiKey: nil), timeout: 5)
             let failures = await withTaskGroup(of: String?.self) { group in
                 for _ in 0 ..< 30 {
@@ -517,6 +564,7 @@ struct StreamProbes {
             }
             connection.write(chunk("", finish: "stop") + "data: [DONE]\n\n")
         }
+        defer { server.stop() }
         let llm = LLM(provider: .other(server.url, apiKey: nil), timeout: 1000)
         let failures = await withTaskGroup(of: String?.self) { group in
             for _ in 0 ..< 9 {
@@ -539,6 +587,7 @@ struct StreamProbes {
     @Test func `an endless timeout is accepted`() async {
         await #expect(processExitsWith: .success) {
             let server = ProbeServer { $0.write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{\"data\":[{\"id\":\"m\"}]}") }
+            defer { server.stop() }
             let models = try await LLM(provider: .other(server.url, apiKey: nil), timeout: .infinity).models()
             precondition(models.count == 1)
         }
@@ -555,6 +604,7 @@ struct StreamProbes {
             Thread.sleep(forTimeInterval: 95)
             connection.write((begun ? "" : start) + call.reply)
         }
+        defer { server.stop() }
         try await call.run(LLM(provider: .other(server.url, apiKey: nil), timeout: 110))
     }
 }
@@ -572,6 +622,7 @@ struct StoppingProbes {
             let result = connection.waitForClose(seconds: 8)
             closed.withLock { $0 = result }
         }
+        defer { server.stop() }
         let llm = LLM(provider: .other(server.url, apiKey: nil))
         let task = Task {
             if streaming {
@@ -602,6 +653,7 @@ struct StoppingProbes {
             }
             connection.write(chunk("", finish: "stop") + "data: [DONE]\n\n")
         }
+        defer { server.stop() }
         let llm = LLM(provider: .other(server.url, apiKey: nil), chatLimiter: LLM.RateLimiter(maxRequests: 10000, maxTokens: 1_000_000, minDelay: 0))
         var odd: [String] = []
         var cancelled = 0, finished = 0
@@ -680,11 +732,13 @@ struct LimitProbes {
 struct RedirectProbes {
     @Test(arguments: Call.allCases, [false, true]) fileprivate func `a redirect to another server isn't followed`(call: Call, anthropic: Bool) async {
         let other = ProbeServer { $0.write("HTTP/1.1 400 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") }
+        defer { other.stop() }
         for (status, target) in [
             (307, other.url.absoluteString.replacingOccurrences(of: "127.0.0.1", with: "localhost") + "x"),
             (302, other.url.absoluteString + "x"),
         ] {
             let server = ProbeServer { $0.write("HTTP/1.1 \(status) Moved\r\nLocation: \(target)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") }
+            defer { server.stop() }
             let llm = LLM(provider: anthropic ? .anthropic(apiKey: "sk-secret", baseURL: server.url) : .other(server.url, apiKey: "sk-secret"), timeout: 5)
             let error = await failure { try await call.run(llm) }
             #expect(other.requests == [])
@@ -704,6 +758,7 @@ struct RedirectProbes {
             connection.write(isFirst ? "HTTP/1.1 307 Moved\r\nLocation: /elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                 : "HTTP/1.1 403 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
         }
+        defer { server.stop() }
         let llm = LLM(provider: anthropic ? .anthropic(apiKey: "sk-secret", baseURL: server.url) : .other(server.url, apiKey: "sk-secret"), timeout: 5)
         let error = await failure { try await call.run(llm) }
         #expect("\(String(describing: error))".contains("403"))
@@ -717,6 +772,7 @@ struct RedirectProbes {
 
     @Test func `endless redirects end`() async {
         let server = ProbeServer { $0.write("HTTP/1.1 307 Moved\r\nLocation: /again\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") }
+        defer { server.stop() }
         for call in Call.allCases {
             let error = await failure { try await limited { try await call.run(LLM(provider: .other(server.url, apiKey: nil))) } }
             #expect(error != nil)
