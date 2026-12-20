@@ -9,7 +9,6 @@
     import AsyncHTTPClient
     import Foundation
     import NIOCore
-    import NIOHTTP1
 
     // MARK: - ByteBuffer → lines adapter
 
@@ -74,14 +73,17 @@
     public extension LLM.OpenAICompatibleAPI {
         /// Linux-specific streaming chat completion using AsyncHTTPClient.
         ///
-        /// Builds and sends the streaming request via `HTTPClient.shared`,
+        /// Builds and sends the streaming request with AsyncHTTPClient,
         /// returning an SSE parser over the response body and any rate limit info.
+        ///
+        /// The request fails after 300 seconds without any data.
         ///
         /// - Parameters:
         ///   - body: JSON-encoded request body (must have `stream: true`).
         ///   - provider: The provider, used for rate limit header parsing.
         /// - Returns: A tuple of the SSE parser and optional rate limit info.
-        /// - Throws: ``OpenAIError/badResponseCode(_:)`` on non-200 status codes.
+        /// - Throws: ``OpenAIError/badResponseCode(_:)`` on non-200 status codes, or
+        ///   ``OpenAIError/providerError(code:message:)`` if the server redirects to another one.
         func streamingChatCompletionLinux(
             with body: Data,
             provider: LLM.Provider,
@@ -89,7 +91,7 @@
             SSEParser<ByteBufferLineSequence<HTTPClientResponse.Body>>,
             LLM.RateLimitInfo?,
         ) {
-            try await streamingChatCompletionLinux(with: body, provider: provider, timeout: nil)
+            try await streamingChatCompletionLinux(with: body, provider: provider, timeout: 300)
         }
 
         internal func streamingChatCompletionLinux(
@@ -100,39 +102,16 @@
             SSEParser<ByteBufferLineSequence<HTTPClientResponse.Body>>,
             LLM.RateLimitInfo?,
         ) {
-            let url = baseURL.appending(path: chatEndpoint).absoluteString
-
-            var request = HTTPClientRequest(url: url)
-            request.method = .POST
-            request.headers.add(name: "Content-Type", value: "application/json")
-            for (header, headerValue) in headers ?? [:] {
-                request.headers.add(name: header, value: headerValue)
-            }
-            switch authenticationMethod {
-            case let .bearer(apiKey):
-                request.headers.add(name: "Authorization", value: "Bearer \(apiKey)")
-            case let .xApiKey(apiKey):
-                request.headers.add(name: "x-api-key", value: apiKey)
-            default:
-                break
-            }
-            request.body = .bytes(ByteBuffer(bytes: body))
-
-            // This limit covers the whole stream, unlike URLRequest's, so a short one would cut
-            // off long replies. Only a longer one is honoured, up to a day.
-            let totalTimeout = Int64(min(max(timeout ?? 300, 300), 86400))
-            let response = try await HTTPClient.shared.execute(request, timeout: .seconds(totalTimeout))
+            let response = try await LinuxClient.execute(urlRequest(path: chatEndpoint, body: body, timeout: timeout))
 
             guard response.status == .ok else {
-                // Collect error body
                 var errorData = Data()
                 for try await chunk in response.body {
                     errorData.append(contentsOf: chunk.readableBytesView)
                 }
-                if let errorBody = String(data: errorData, encoding: .utf8) {
-                    FileHandle.standardError.write(Data("[LLM] HTTP \(response.status.code): \(errorBody)\n".utf8))
-                }
-                throw OpenAIError.badResponseCode(Int(response.status.code))
+                throw Self.failure(
+                    status: Int(response.status.code), location: response.headers.first(name: "location"), body: errorData,
+                )
             }
 
             // Parse rate limit headers

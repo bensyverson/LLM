@@ -17,6 +17,7 @@ automatically** by reading rate limit headers from API responses.
 2. **Adaptive adjustment** — After each API response, LLM parses the provider's rate
    limit headers and updates the limiter's ceilings. For example, an OpenAI Tier 3
    user will see limits increase to 5,000+ requests per minute after the first response.
+   A reported limit below 1 is ignored.
 
 3. **Automatic throttling** — When the limiter's request or token budget is exhausted,
    subsequent calls sleep until the rate window resets.

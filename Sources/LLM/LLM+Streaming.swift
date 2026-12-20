@@ -180,16 +180,22 @@ extension LLM {
     ) async throws where Lines.Element == String {
         var accumulator = OpenAICompatibleAPI.StreamAccumulator()
         var warnings: [String] = []
-        let parser = OpenAICompatibleAPI.SSEParser(lines: OpenAICompatibleAPI.ErrorBodyLines(lines: parser.lines))
+        var isFinished = false
+        let parser = OpenAICompatibleAPI.SSEParser(lines: OpenAICompatibleAPI.ErrorBodyLines(lines: parser.lines), includesDone: true)
 
         if isAnthropic {
             try await processAnthropicStream(
-                parser: parser, accumulator: &accumulator, warnings: &warnings, continuation: continuation,
+                parser: parser, accumulator: &accumulator, isFinished: &isFinished, warnings: &warnings, continuation: continuation,
             )
         } else {
             try await processOpenAIStream(
-                parser: parser, accumulator: &accumulator, warnings: &warnings, continuation: continuation,
+                parser: parser, accumulator: &accumulator, isFinished: &isFinished, warnings: &warnings, continuation: continuation,
             )
+        }
+
+        // Some local servers never mark the end, so this can't be an error.
+        if !isFinished, accumulator.finishReason == nil {
+            warnings.append("The reply may be incomplete, because the stream ended without saying that it was finished.")
         }
 
         // Build final response from accumulator
@@ -221,6 +227,7 @@ extension LLM {
     private func processOpenAIStream<Lines: AsyncSequence>(
         parser: OpenAICompatibleAPI.SSEParser<Lines>,
         accumulator: inout OpenAICompatibleAPI.StreamAccumulator,
+        isFinished: inout Bool,
         warnings: inout [String],
         continuation: AsyncThrowingStream<StreamEvent, Error>.Continuation,
     ) async throws where Lines.Element == String {
@@ -233,7 +240,11 @@ extension LLM {
                 .split(separator: "\n", omittingEmptySubsequences: true)
                 .map(String.init)
 
-            for jsonString in jsonLines where jsonString != "[DONE]" {
+            for jsonString in jsonLines {
+                if jsonString == "[DONE]" {
+                    isFinished = true
+                    continue
+                }
                 guard let data = jsonString.data(using: .utf8) else { continue }
 
                 let chunk: OpenAICompatibleAPI.OpenAIStreamChunk
@@ -286,12 +297,17 @@ extension LLM {
     private func processAnthropicStream<Lines: AsyncSequence>(
         parser: OpenAICompatibleAPI.SSEParser<Lines>,
         accumulator: inout OpenAICompatibleAPI.StreamAccumulator,
+        isFinished: inout Bool,
         warnings: inout [String],
         continuation: AsyncThrowingStream<StreamEvent, Error>.Continuation,
     ) async throws where Lines.Element == String {
         let decoder = JSONDecoder()
 
         for try await sseEvent in parser {
+            if sseEvent.data == "[DONE]" {
+                isFinished = true
+                continue
+            }
             guard let data = sseEvent.data.data(using: .utf8) else { continue }
 
             let event: OpenAICompatibleAPI.AnthropicStreamEvent
@@ -309,6 +325,9 @@ extension LLM {
 
             // Emit deltas before accumulating
             switch event.type {
+            case "message_stop":
+                isFinished = true
+
             case "content_block_delta":
                 if let delta = event.delta {
                     switch delta.type {

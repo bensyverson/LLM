@@ -32,17 +32,17 @@ extension LLM.OpenAICompatibleAPI {
     private func authenticated(_ url: URL, timeout: TimeInterval?) -> URLRequest {
         var request = URLRequest(url: url)
         if let timeout {
-            // Foundation on Linux crashes on an infinite timeout. No request lasts longer than a week anyway.
-            request.timeoutInterval = min(timeout, 604_800)
+            request.timeoutInterval = timeout
         }
         for (header, headerValue) in headers ?? [:] {
             request.addValue(headerValue, forHTTPHeaderField: header)
         }
+        // Keys read from a file often end in a line break, which can't be sent.
         switch authenticationMethod {
         case let .bearer(apiKey):
-            request.addValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            request.addValue("Bearer \(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
         case let .xApiKey(apiKey):
-            request.addValue(apiKey, forHTTPHeaderField: "x-api-key")
+            request.addValue(apiKey.trimmingCharacters(in: .whitespacesAndNewlines), forHTTPHeaderField: "x-api-key")
         case .none:
             break
         }

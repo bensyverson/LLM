@@ -130,7 +130,8 @@ public extension LLM {
             /// The server returned a non-200 HTTP status code.
             case badResponseCode(Int)
             /// The provider reported an error inside a successful (200) response,
-            /// either in the body or partway through a stream.
+            /// either in the body or partway through a stream. Also thrown, with the status as the code,
+            /// for a redirect to another server, which is never followed.
             case providerError(code: String?, message: String)
         }
 

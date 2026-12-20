@@ -67,7 +67,8 @@ received has been delivered, but there is no `.completed` event.
 
 If a provider sends something the library doesn't recognize, that part is skipped, the
 stream goes on, and ``LLM/LLM/ConversationResponse/warnings`` on the `.completed` event
-says what was skipped.
+says what was skipped. There is also a warning if the stream ends without saying that the reply
+is finished. It may have broken off, though some local servers never mark the end.
 
 To stop early, break out of the loop and let go of the stream, or cancel the task reading it.
 Either one cancels the underlying request.

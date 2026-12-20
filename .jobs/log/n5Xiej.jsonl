@@ -160,3 +160,31 @@
 {"v":1,"rep":"n5Xiej","seq":160,"ts":1797779200030,"actor":"claude","type":"labeled","task":"WU14Wu","data":{"names":["reviewed"],"existing":[]}}
 {"v":1,"rep":"n5Xiej","seq":161,"ts":1797779200031,"actor":"claude","type":"labeled","task":"ucmful","data":{"names":["reviewed"],"existing":[]}}
 {"v":1,"rep":"n5Xiej","seq":162,"ts":1797779200056,"actor":"claude","type":"edited","task":"zdreSg","data":{"old_title":"Large whole numbers in tool arguments change silently","new_title":"Low: large whole numbers in tool arguments are replayed inexactly"}}
+{"v":1,"rep":"n5Xiej","seq":163,"ts":1797780232487,"actor":"rev-network","type":"noted","task":"8cVPO4","data":{"text":"Fixed, uncommitted, in worktree agent-a91e0fbf6ed3b6a29: Transport/Redirects.swift holds the rule, used by every call. New API: APIError with the 3xx status. Original API: providerError(code: \"307\", message:), because badResponseCode can't name the address. Probes: RedirectProbes."}}
+{"v":1,"rep":"n5Xiej","seq":164,"ts":1797780232505,"actor":"rev-network","type":"released","task":"8cVPO4","data":{"was_claimed_by":"rev-network","was_expires_at":1797789921}}
+{"v":1,"rep":"n5Xiej","seq":165,"ts":1797780232522,"actor":"rev-network","type":"noted","task":"Awa74d","data":{"text":"Fixed, uncommitted: Transport/LinuxClient.swift, one AsyncHTTPClient per timeout value, for whole replies too, since URLSession on Linux ignored the redirect delegate, dropped the body after a 307 and truncated timeouts to whole seconds. Probes: many streams run at once, silence ends a call, a server that isn't there; 95 s slow probes pass."}}
+{"v":1,"rep":"n5Xiej","seq":166,"ts":1797780232538,"actor":"rev-network","type":"released","task":"Awa74d","data":{"was_claimed_by":"rev-network","was_expires_at":1797789921}}
+{"v":1,"rep":"n5Xiej","seq":167,"ts":1797780232556,"actor":"rev-network","type":"noted","task":"QTxSj9","data":{"text":"Fixed, uncommitted: streamChat adds a warning when no finish reason, [DONE] or message_stop arrived. Two StreamTransportTests stubs now send [DONE]."}}
+{"v":1,"rep":"n5Xiej","seq":168,"ts":1797780232573,"actor":"rev-network","type":"released","task":"QTxSj9","data":{"was_claimed_by":"rev-network","was_expires_at":1797789921}}
+{"v":1,"rep":"n5Xiej","seq":169,"ts":1797780232591,"actor":"rev-network","type":"noted","task":"enSxka","data":{"text":"Fixed, uncommitted: keys trimmed in OpenAI+URLRequest; Linux replaces AsyncHTTPClient's error that quotes header values."}}
+{"v":1,"rep":"n5Xiej","seq":170,"ts":1797780232605,"actor":"rev-network","type":"released","task":"enSxka","data":{"was_claimed_by":"rev-network","was_expires_at":1797789921}}
+{"v":1,"rep":"n5Xiej","seq":171,"ts":1797780232622,"actor":"rev-network","type":"noted","task":"KtWNk3","data":{"text":"Fixed, uncommitted: RateLimiter.updateLimits ignores limits below 1."}}
+{"v":1,"rep":"n5Xiej","seq":172,"ts":1797780232638,"actor":"rev-network","type":"released","task":"KtWNk3","data":{"was_claimed_by":"rev-network","was_expires_at":1797789921}}
+{"v":1,"rep":"n5Xiej","seq":173,"ts":1797780232655,"actor":"rev-network","type":"noted","task":"HpktMV","data":{"text":"Fixed, uncommitted: embedding shares the chat call's status check."}}
+{"v":1,"rep":"n5Xiej","seq":174,"ts":1797780232673,"actor":"rev-network","type":"released","task":"HpktMV","data":{"was_claimed_by":"rev-network","was_expires_at":1797789921}}
+{"v":1,"rep":"n5Xiej","seq":175,"ts":1797780232690,"actor":"rev-network","type":"noted","task":"LShLgx","data":{"text":"Fixed, uncommitted: ProviderErrorBody keeps the type, and Kind falls back to it. providerCode is unchanged."}}
+{"v":1,"rep":"n5Xiej","seq":176,"ts":1797780232707,"actor":"rev-network","type":"released","task":"LShLgx","data":{"was_claimed_by":"rev-network","was_expires_at":1797789921}}
+{"v":1,"rep":"n5Xiej","seq":177,"ts":1797780283255,"actor":"claude","type":"done","task":"8cVPO4","data":{"note":"Fixed by rev-network and integrated by the main thread.","cascade":false,"was_status":"available"}}
+{"v":1,"rep":"n5Xiej","seq":178,"ts":1797780283301,"actor":"claude","type":"done","task":"Awa74d","data":{"note":"Fixed by rev-network and integrated by the main thread.","cascade":false,"was_status":"available"}}
+{"v":1,"rep":"n5Xiej","seq":179,"ts":1797780283328,"actor":"claude","type":"done","task":"QTxSj9","data":{"note":"Fixed by rev-network and integrated by the main thread.","cascade":false,"was_status":"available"}}
+{"v":1,"rep":"n5Xiej","seq":180,"ts":1797780283354,"actor":"claude","type":"done","task":"enSxka","data":{"note":"Fixed by rev-network and integrated by the main thread.","cascade":false,"was_status":"available"}}
+{"v":1,"rep":"n5Xiej","seq":181,"ts":1797780283381,"actor":"claude","type":"done","task":"KtWNk3","data":{"note":"Fixed by rev-network and integrated by the main thread.","cascade":false,"was_status":"available"}}
+{"v":1,"rep":"n5Xiej","seq":182,"ts":1797780283409,"actor":"claude","type":"done","task":"HpktMV","data":{"note":"Fixed by rev-network and integrated by the main thread.","cascade":false,"was_status":"available"}}
+{"v":1,"rep":"n5Xiej","seq":183,"ts":1797780283437,"actor":"claude","type":"done","task":"LShLgx","data":{"note":"Fixed by rev-network and integrated by the main thread.","cascade":false,"was_status":"available"}}
+{"v":1,"rep":"n5Xiej","seq":184,"ts":1797780283452,"actor":"claude","type":"labeled","task":"8cVPO4","data":{"names":["reviewed"],"existing":[]}}
+{"v":1,"rep":"n5Xiej","seq":185,"ts":1797780283453,"actor":"claude","type":"labeled","task":"Awa74d","data":{"names":["reviewed"],"existing":[]}}
+{"v":1,"rep":"n5Xiej","seq":186,"ts":1797780283454,"actor":"claude","type":"labeled","task":"QTxSj9","data":{"names":["reviewed"],"existing":[]}}
+{"v":1,"rep":"n5Xiej","seq":187,"ts":1797780283455,"actor":"claude","type":"labeled","task":"enSxka","data":{"names":["reviewed"],"existing":[]}}
+{"v":1,"rep":"n5Xiej","seq":188,"ts":1797780283456,"actor":"claude","type":"labeled","task":"KtWNk3","data":{"names":["reviewed"],"existing":[]}}
+{"v":1,"rep":"n5Xiej","seq":189,"ts":1797780283457,"actor":"claude","type":"labeled","task":"HpktMV","data":{"names":["reviewed"],"existing":[]}}
+{"v":1,"rep":"n5Xiej","seq":190,"ts":1797780283458,"actor":"claude","type":"labeled","task":"LShLgx","data":{"names":["reviewed"],"existing":[]}}

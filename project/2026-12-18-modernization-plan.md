@@ -416,7 +416,7 @@ Found while implementing Phases 0 and 1:
 - **OpenAI-style streams were not incremental on Apple platforms.** `AsyncBytes.lines` drops the blank lines that end each event, so every event arrived when the stream closed. Fixed with `ByteLineSequence`; Phase 2's transport must not go back to `.lines`.
 - Fixes 5 and 6 apply to names containing `claude`. Other names behind `.anthropic(baseURL:)` keep the old behaviour, for the same reason fix 4 is limited to `.openAI`.
 - Old streams throw a new case, `OpenAIError.providerError(code:message:)`, since `badResponseCode(Int)` cannot carry the message. Errors inside a non-streaming 200 throw it too.
-- On Linux the streaming timeout is a limit on the whole stream, so it is only ever raised above today's 300 seconds. Not run on Linux.
+- On Linux the streaming timeout is a limit on the whole stream, so it is only ever raised above today's 300 seconds. Not run on Linux. (Wrong: see the corrections below. Replaced on 2026-12-20.)
 - `.reasoning` with GPT-6 and later now follows the GPT-5 rules on `.openAI`: no output cap unless the caller sets one, and high effort by default (owner agreed 2026-12-19). The o-series and unnumbered names are unchanged.
 
 Found while implementing Phase 2:
@@ -507,7 +507,7 @@ Found on Linux, and while writing the migration guide (the first half of Phase 8
 - **Linux garbled characters split between two chunks, and never split Windows line endings.** The line splitter worked on text; it now works on bytes.
 - `LinuxStreamTests` runs both APIs against a real local server. The live tests pass from Linux too, apart from the local model, which a container can't reach as `localhost`.
 - `scripts/test-linux.sh` uses Apple's `container`, installed with Homebrew. The owner doesn't want Docker.
-- Still true on Linux, and not tested: a stream that sends nothing for 90 seconds fails, whatever `timeout` says. Fixing it takes an HTTP client of our own.
+- Fixed on 2026-12-20: on Linux, a stream that sent nothing for 90 seconds failed, whatever `timeout` said. `Transport/LinuxClient.swift` is now our own client, for whole replies too. Unlike URLSession there, it ignores proxy environment variables.
 - `Request.init(conversation:provider:)`, promised in section 5 and missed until now, is public. It reuses the original API's choices, so a tier and its settings arrive as they would have been sent.
 
 ## 15. Handoff notes
@@ -563,5 +563,4 @@ Lint and tests are described as pre-commit hooks in `AGENTS.md`, but no hook is 
 
 ### Still open
 
-- Linux streams fail after 90 seconds of silence (section 14).
 - Images, PDFs and refusals on Responses and Messages are tested offline only.

@@ -94,7 +94,7 @@ for try await event in llm.stream(request) {
 Stop reading to cancel the request.
 
 ``LLM/LLM/send(_:)`` streams behind the scenes too, so a model can think for as long as it likes. The timeout
-only limits how long the provider may send nothing at all.
+only limits how long the provider may send nothing at all, before the reply or partway through it.
 
 ### Continuing a conversation
 
@@ -227,6 +227,9 @@ do {
     response = try await llm.send(request)
 }
 ```
+
+A redirect is followed only within the same host and port, or from http to https on the same host. Any other is an error that names the address it pointed
+to, because the request holds your key and messages. If the provider has moved, change the base URL.
 
 The library never retries by itself. A model that declines to answer isn't an error: the reply's
 ``LLM/LLM/Response/stopReason`` is ``LLM/LLM/StopReason/refusal``, and its text may be missing.

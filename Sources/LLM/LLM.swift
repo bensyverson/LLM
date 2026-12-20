@@ -80,7 +80,7 @@ public actor LLM {
     ///   - chatLimiter: Optional custom rate limiter for chat requests. If `nil`, uses the provider's default.
     ///   - embeddingLimiter: Optional custom rate limiter for embedding requests. If `nil`, uses the provider's default.
     ///   - timeout: How long a request may go without receiving any data before it fails, in seconds.
-    ///     On Linux, a streaming reply gets at least 300 seconds to start, then fails after 90 without data.
+    ///     A reply that keeps arriving is never cut off, however long it takes.
     public init(
         provider: LLM.Provider = .lmStudio,
         chatLimiter: LLM.RateLimiter? = nil,

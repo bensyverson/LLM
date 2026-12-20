@@ -56,7 +56,7 @@
 
         @Test func `an unrecognized content part warns and keeps the rest`() async throws {
             let delta = #"{"content":[{"type":"hologram","x":1},{"type":"text","text":"Hi"}]}"#
-            let result = try await record(stream(from: StubServer(chunks: [chunk(delta), chunk(delta)])))
+            let result = try await record(stream(from: StubServer(chunks: [chunk(delta), chunk(delta), "data: [DONE]\n\n"])))
             #expect(result.text == "HiHi")
             #expect(result.completed?.warnings.count == 1, "Repeated shapes warn once")
             #expect(result.completed?.warnings.first?.contains("hologram") == true)
@@ -70,7 +70,7 @@
         }
 
         @Test func `a chunk that is not JSON warns and the stream goes on`() async throws {
-            let result = try await record(stream(from: StubServer(chunks: ["data: {oops\n\n", chunk(#"{"content":"Hi"}"#)])))
+            let result = try await record(stream(from: StubServer(chunks: ["data: {oops\n\n", chunk(#"{"content":"Hi"}"#), "data: [DONE]\n\n"])))
             #expect(result.text == "Hi")
             #expect(result.completed?.warnings.count == 1)
         }

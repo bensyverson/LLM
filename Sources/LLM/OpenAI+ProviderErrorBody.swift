@@ -10,7 +10,10 @@ extension LLM.OpenAICompatibleAPI {
     /// `{"error": {"code" or "type", "message"}}`, `{"error": "message"}`,
     /// or `{"object": "error", "message": …}`.
     struct ProviderErrorBody: Friendly {
+        /// The provider's code, or else its type.
         let code: String?
+        /// The kind of error, which can be familiar when the code isn't.
+        let type: String?
         let message: String
 
         var asOpenAIError: OpenAIError {
@@ -32,9 +35,11 @@ extension LLM.OpenAICompatibleAPI {
             switch details {
             case let .string(text) where !text.isEmpty:
                 code = nil
+                type = nil
                 message = text
             case let .object(fields) where !fields.isEmpty:
-                code = Self.text(fields["code"]) ?? Self.text(fields["type"])
+                type = Self.text(fields["type"])
+                code = Self.text(fields["code"]) ?? type
                 message = Self.text(fields["message"]) ?? Self.json(details)
             default:
                 return nil // null or empty: some servers always include the field
@@ -69,6 +74,7 @@ extension LLM.OpenAICompatibleAPI {
 
         private init(code: String?, message: String) {
             self.code = code
+            type = nil
             self.message = message
         }
 

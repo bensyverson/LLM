@@ -131,13 +131,14 @@ private extension LLM.OpenAICompatibleAPI.ChatCompletionResponse {
 private extension LLM.APIError {
     /// The error the original API throws for the same failure.
     var asOriginalError: any Error {
-        if let status {
+        // A refused redirect is reported by its message, which names the address.
+        if let status, !(300 ..< 400).contains(status) {
             FileHandle.standardError.write(Data("[LLM] HTTP \(status): \(body ?? message)\n".utf8))
             return LLM.OpenAICompatibleAPI.OpenAIError.badResponseCode(status)
         }
         if kind == .malformedResponse {
             return DecodingError.dataCorrupted(DecodingError.Context(codingPath: [], debugDescription: message))
         }
-        return LLM.OpenAICompatibleAPI.OpenAIError.providerError(code: providerCode, message: message)
+        return LLM.OpenAICompatibleAPI.OpenAIError.providerError(code: providerCode ?? status.map(String.init), message: message)
     }
 }

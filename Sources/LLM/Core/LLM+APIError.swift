@@ -96,8 +96,8 @@ extension LLM.APIError {
         let reported = LLM.OpenAICompatibleAPI.ProviderErrorBody.find(inFailure: body)
         let text = String(decoding: body, as: UTF8.self)
         self.init(
-            kind: Kind(status: reply.status, code: reported?.code, message: reported?.message),
-            message: reported?.message ?? (text.isEmpty ? "HTTP \(reply.status)" : String(text.prefix(500))),
+            kind: Kind(status: reply.status, code: reported?.code, type: reported?.type, message: reported?.message),
+            message: Redirects.refusal(status: reply.status, location: reply["location"]) ?? reported?.message ?? (text.isEmpty ? "HTTP \(reply.status)" : String(text.prefix(500))),
             status: reply.status,
             providerCode: reported?.code,
             requestID: reply.requestID,
@@ -108,7 +108,7 @@ extension LLM.APIError {
 
     /// An error reported inside a successful HTTP reply.
     init(reported: LLM.OpenAICompatibleAPI.ProviderErrorBody, reply: HTTPReply) {
-        let kind = Kind(code: reported.code) ?? .unknown
+        let kind = Kind(code: reported.code) ?? Kind(code: reported.type) ?? .unknown
         let isTooLong = [.unknown, .invalidRequest].contains(kind) && Kind.describesLength(reported.message)
         self.init(
             kind: isTooLong ? .contextLength : kind,
@@ -143,14 +143,14 @@ extension LLM.APIError {
 }
 
 private extension LLM.APIError.Kind {
-    init(status: Int, code: String?, message: String?) {
+    init(status: Int, code: String?, type: String?, message: String?) {
         // Anthropic has no code for this, nor do OpenRouter and vLLM.
         if status == 400, let message, Self.describesLength(message) {
             self = .contextLength
             return
         }
         // A code says more than the status when both are known, as with a 400 for length.
-        if let known = Self(code: code), status == 400 {
+        if status == 400, let known = Self(code: code) ?? Self(code: type) {
             self = known
             return
         }
@@ -181,7 +181,7 @@ private extension LLM.APIError.Kind {
         default:
             // OpenRouter gives an HTTP status as the code of an error inside a successful reply.
             guard let status = code.flatMap(Int.init), (400 ..< 600).contains(status) else { return nil }
-            self.init(status: status, code: nil, message: nil)
+            self.init(status: status, code: nil, type: nil, message: nil)
         }
     }
 }

@@ -22,7 +22,8 @@ import Foundation
         /// - Returns: A tuple of the SSE parser for consuming streamed events,
         ///   the HTTP response (for header inspection), and the URL session.
         /// - Throws: ``OpenAIError/badResponse(_:)`` if the response isn't HTTP,
-        ///   or ``OpenAIError/badResponseCode(_:)`` on non-200 status codes.
+        ///   ``OpenAIError/badResponseCode(_:)`` on non-200 status codes, or
+        ///   ``OpenAIError/providerError(code:message:)`` if the server redirects to another one.
         func streamingChatCompletion(
             with body: Data,
         ) async throws -> (SSEParser<AsyncLineSequence<URLSession.AsyncBytes>>, HTTPURLResponse, URLSession) {
@@ -35,7 +36,7 @@ import Foundation
         /// Sends a streaming request and returns its raw bytes once the response begins.
         func openStream(with body: Data, timeout: TimeInterval?) async throws -> (URLSession.AsyncBytes, HTTPURLResponse) {
             let request = urlRequest(path: chatEndpoint, body: body, timeout: timeout)
-            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: RedirectGuard())
 
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw OpenAIError.badResponse(response)
@@ -47,10 +48,9 @@ import Foundation
                 for try await byte in bytes {
                     errorData.append(byte)
                 }
-                if let errorBody = String(data: errorData, encoding: .utf8) {
-                    FileHandle.standardError.write(Data("[LLM] HTTP \(httpResponse.statusCode): \(errorBody)\n".utf8))
-                }
-                throw OpenAIError.badResponseCode(httpResponse.statusCode)
+                throw Self.failure(
+                    status: httpResponse.statusCode, location: httpResponse.value(forHTTPHeaderField: "location"), body: errorData,
+                )
             }
 
             return (bytes, httpResponse)

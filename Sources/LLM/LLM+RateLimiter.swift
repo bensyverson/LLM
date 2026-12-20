@@ -46,16 +46,16 @@ public extension LLM {
         ///
         /// Call this with values parsed from provider response headers (e.g.
         /// `x-ratelimit-limit-requests`) to adapt the limiter to the user's
-        /// actual API tier.
+        /// actual API tier. Limits below 1, which some proxies send to mean "none", are ignored.
         ///
         /// - Parameters:
         ///   - maxRequests: New maximum requests per interval, if provided.
         ///   - maxTokens: New maximum tokens per interval, if provided.
         public func updateLimits(maxRequests: Int? = nil, maxTokens: Int? = nil) {
-            if let maxRequests {
+            if let maxRequests, maxRequests >= 1 {
                 self.maxRequests = maxRequests
             }
-            if let maxTokens {
+            if let maxTokens, maxTokens >= 1 {
                 self.maxTokens = maxTokens
             }
         }
