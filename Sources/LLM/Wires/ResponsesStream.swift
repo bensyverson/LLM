@@ -61,8 +61,14 @@ struct ResponsesStream: ReplyStream {
             return []
         case "response.completed", "response.incomplete", "response.failed":
             let finished = items.sorted { $0.key < $1.key }.map(\.value)
+            var root = event["response"]?.objectValue ?? [:]
+            if let status = event["type"]?.stringValue, status != "response.completed" {
+                root["status"] = .string(String(status.dropFirst("response.".count)))
+            }
+            // The final event lists every item, including any whose own event was lost.
+            let isMissingItems = finished.count < root["output"]?.arrayValue?.count ?? 0
             var response = try ResponsesCoder.response(
-                from: event["response"] ?? .null, items: finished.isEmpty ? nil : finished, reply: reply,
+                from: .object(root), items: finished.isEmpty || isMissingItems ? nil : finished, reply: reply,
             )
             if hasUnreadableEvent {
                 response.warnings.append("Part of the streamed response was skipped: unrecognized event.")

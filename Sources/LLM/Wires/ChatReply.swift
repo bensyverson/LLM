@@ -23,6 +23,10 @@ enum ChatReply {
                 throw LLM.APIError(reported: reported, reply: reply)
             }
         }
+        // Mistral has a finish reason for this, and gives no error beside it.
+        if choice?["finish_reason"] == .string("error") {
+            throw LLM.APIError(kind: .server, message: "The provider failed partway through the reply.", requestID: reply.requestID)
+        }
         guard let choice, let message = choice["message"] else {
             throw try malformed(reply, body: JSONEncoder().encode(root))
         }
@@ -150,7 +154,7 @@ enum ChatReply {
     private static func stopReason(_ reason: String?, hasCalls: Bool) -> LLM.StopReason {
         switch reason {
         // Some local servers say "stop" even when the model called a tool.
-        case nil, "stop": hasCalls ? .toolUse : .endTurn
+        case nil, "", "stop": hasCalls ? .toolUse : .endTurn
         case "tool_calls", "function_call": .toolUse
         case "length", "model_length": .maxTokens
         case "content_filter": .refusal

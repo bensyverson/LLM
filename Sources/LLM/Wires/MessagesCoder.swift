@@ -114,7 +114,7 @@ enum MessagesCoder: WireCoder {
         case let .image(data, mediaType):
             return .object(["type": .string("image"), "source": source(data, mediaType)])
         case let .document(data, mediaType, title):
-            var document: [String: JSONValue] = ["type": .string("document"), "source": source(data, mediaType)]
+            var document: [String: JSONValue] = ["type": .string("document"), "source": documentSource(data, mediaType)]
             document["title"] = title.map(JSONValue.string)
             return .object(document)
         case .audio:
@@ -145,6 +145,14 @@ enum MessagesCoder: WireCoder {
 
     private static var noAudio: LLM.APIError {
         LLM.APIError(kind: .unsupported, message: "Anthropic's Messages API doesn't offer audio.")
+    }
+
+    /// The API takes base64 only for PDFs, and plain text as it is.
+    private static func documentSource(_ data: Data, _ mediaType: String) -> JSONValue {
+        guard mediaType == "text/plain", let text = String(data: data, encoding: .utf8) else {
+            return source(data, mediaType)
+        }
+        return .object(["type": .string("text"), "media_type": .string(mediaType), "data": .string(text)])
     }
 
     private static func source(_ data: Data, _ mediaType: String) -> JSONValue {

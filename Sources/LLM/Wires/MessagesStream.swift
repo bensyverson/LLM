@@ -54,7 +54,8 @@ struct MessagesStream: ReplyStream {
             message.merge(event["delta"]?.objectValue ?? [:]) { _, new in new }
             // These counts replace the provisional ones the stream opened with.
             let usage = message["usage"]?.objectValue ?? [:]
-            message["usage"] = .object(usage.merging(event["usage"]?.objectValue ?? [:]) { _, new in new })
+            let counts = (event["usage"]?.objectValue ?? [:]).filter { $0.value != .null }
+            message["usage"] = .object(usage.merging(counts) { _, new in new })
         case "message_stop":
             try finish()
         default:

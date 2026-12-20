@@ -18,6 +18,8 @@ struct ChatStream: ReplyStream {
     /// Members that describe the whole completion, such as its model and usage.
     private var root: [String: JSONValue] = [:]
     private var finishReason: JSONValue?
+    /// Which of several alternative answers to read: the one that starts first.
+    private var choiceIndex: Int?
     /// Text that arrives as a string under its own name: reasoning and refusals.
     private var texts: [String: String] = [:]
     private var sound = Data()
@@ -85,7 +87,11 @@ struct ChatStream: ReplyStream {
     // MARK: - Chunks
 
     private mutating func receive(_ chunk: JSONValue) throws -> [LLM.Event] {
-        let choice = chunk["choices"]?.arrayValue?.first
+        let choice = chunk["choices"]?.arrayValue?.first { choice in
+            guard let choiceIndex, let index = choice["index"]?.intValue else { return true }
+            return index == choiceIndex
+        }
+        choiceIndex = choiceIndex ?? choice?["index"]?.intValue
         for place in [chunk, choice].compactMap(\.self) {
             if let reported = LLM.OpenAICompatibleAPI.ProviderErrorBody(reportedBy: place) {
                 throw LLM.APIError(reported: reported, reply: reply)
@@ -96,7 +102,7 @@ struct ChatStream: ReplyStream {
                 root[field] = value
             }
         }
-        if let reason = choice?["finish_reason"], reason != .null {
+        if let reason = choice?["finish_reason"], reason != .null, reason != .string("") {
             finishReason = reason
         }
         guard let delta = choice?["delta"] else { return [] }
@@ -206,7 +212,8 @@ struct ChatStream: ReplyStream {
     }
 
     /// Finds the call a piece belongs to. Not every server numbers its calls, or numbers them
-    /// correctly, so a new id always starts a new call.
+    /// correctly, so a new id starts a new call, unless it comes without a name on a number already in use.
+    /// Without ids, a new name does, and so does a repeated one once the arguments before it are complete.
     private mutating func add(call piece: JSONValue) throws -> LLM.ToolCallDelta {
         func text(_ value: JSONValue?) -> String? {
             value?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
@@ -214,8 +221,16 @@ struct ChatStream: ReplyStream {
         let index = piece["index"]?.intValue, id = text(piece["id"]), name = text(piece["function"]?["name"])
         let arguments = try ChatReply.arguments(piece["function"]?["arguments"])
 
-        let existing = calls.lastIndex { call in
+        var existing = calls.lastIndex { call in
             (index == nil || call.index == index) && (id == nil || call.id == id)
+        }
+        if existing == nil, let index, name == nil, !arguments.isEmpty {
+            existing = calls.lastIndex { $0.index == index }
+        }
+        if id == nil, let name, let position = existing, let known = calls[position].name,
+           name != known || (!arguments.isEmpty && Self.isComplete(calls[position].arguments))
+        {
+            existing = nil
         }
         guard let position = existing else {
             calls.append(Call(index: index, id: id, name: name, arguments: arguments))
@@ -225,5 +240,9 @@ struct ChatStream: ReplyStream {
         calls[position].name = calls[position].name ?? name
         calls[position].arguments += arguments
         return LLM.ToolCallDelta(index: position, id: nil, name: newName, argumentsFragment: arguments)
+    }
+
+    private static func isComplete(_ arguments: String) -> Bool {
+        (try? JSONDecoder().decode(JSONValue.self, from: Data(arguments.utf8)))?.objectValue != nil
     }
 }

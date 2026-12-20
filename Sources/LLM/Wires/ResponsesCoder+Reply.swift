@@ -20,6 +20,10 @@ extension ResponsesCoder {
         if let reported = LLM.OpenAICompatibleAPI.ProviderErrorBody(reportedBy: root) {
             throw LLM.APIError(reported: reported, reply: reply)
         }
+        let status = root["status"]?.stringValue
+        if status == "failed" || status == "cancelled" {
+            throw LLM.APIError(kind: .server, message: "The reply was \(status ?? "") without an explanation.", requestID: reply.requestID)
+        }
         guard let output = items ?? root["output"]?.arrayValue else {
             throw try malformed(reply, body: JSONEncoder().encode(root))
         }
@@ -67,7 +71,13 @@ extension ResponsesCoder {
             warnings: refusals.map { "The model refused: \($0)" },
         )
         if let reason = root["incomplete_details"]?["reason"]?.stringValue {
-            response.stopReason = reason == "max_output_tokens" ? .maxTokens : LLM.StopReason(rawValue: reason)
+            response.stopReason = switch reason {
+            case "max_output_tokens": .maxTokens
+            case "content_filter": .refusal
+            default: LLM.StopReason(rawValue: reason)
+            }
+        } else if status == "incomplete" {
+            response.stopReason = LLM.StopReason(rawValue: "incomplete")
         } else if !refusals.isEmpty {
             response.stopReason = .refusal
         } else if !response.toolCalls.isEmpty {
