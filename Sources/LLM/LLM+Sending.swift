@@ -34,14 +34,22 @@ extension LLM {
         await adaptRateLimits(to: reply)
         guard reply.isSuccess else {
             var body: [String] = []
-            for try await line in lines {
-                body.append(line)
+            do {
+                for try await line in lines {
+                    body.append(line)
+                }
+            } catch {
+                // The provider refused, even if its explanation broke off. Report that, with what did arrive.
             }
+            try Task.checkCancellation()
             throw APIError(reply: reply, body: Data(body.joined(separator: "\n").utf8))
         }
 
         var stream = Coder.Stream(reply: reply)
-        for try await event in OpenAICompatibleAPI.SSEParser(lines: lines, includesDone: true) {
+        var events = OpenAICompatibleAPI.SSEParser(lines: lines, includesDone: true).makeAsyncIterator()
+        var hasEvents = false
+        while let event = try await events.next() {
+            hasEvents = true
             if event.data == "[DONE]" {
                 stream.receiveDone()
                 break
@@ -60,6 +68,9 @@ extension LLM {
         }
         // A cancelled task sees the stream end normally, so tell the two apart.
         try Task.checkCancellation()
+        if !hasEvents, !events.strayLines.isEmpty {
+            throw APIError(insteadOfStream: Data(events.strayLines.joined(separator: "\n").utf8), reply: reply)
+        }
         throw APIError(
             kind: .transport, message: "The stream ended before the response was complete.", requestID: reply.requestID,
         )

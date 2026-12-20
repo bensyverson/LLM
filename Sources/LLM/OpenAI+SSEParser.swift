@@ -35,6 +35,9 @@ public extension LLM.OpenAICompatibleAPI {
             var linesIterator: Lines.AsyncIterator
             let includesDone: Bool
             var finished = false
+            /// Lines before the first event that aren't part of one, such as an error sent instead of a stream.
+            var strayLines: [String] = []
+            private var hasData = false
 
             init(lines: Lines.AsyncIterator, includesDone: Bool = false) {
                 linesIterator = lines
@@ -87,9 +90,12 @@ public extension LLM.OpenAICompatibleAPI {
                         }
                         currentEvent = String(line.dropFirst(6)).trimmingCharacters(in: CharacterSet.whitespaces)
                     } else if line.hasPrefix("data:") {
+                        hasData = true
                         dataLines.append(String(line.dropFirst(5)).trimmingCharacters(in: CharacterSet.whitespaces))
                     } else if line.hasPrefix("id:") || line.hasPrefix("retry:") {
                         // Ignored per SSE spec
+                    } else if !hasData {
+                        strayLines.append(line)
                     }
                 }
 

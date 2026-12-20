@@ -32,7 +32,8 @@ extension LLM.OpenAICompatibleAPI {
     private func authenticated(_ url: URL, timeout: TimeInterval?) -> URLRequest {
         var request = URLRequest(url: url)
         if let timeout {
-            request.timeoutInterval = timeout
+            // Foundation on Linux crashes on an infinite timeout. No request lasts longer than a week anyway.
+            request.timeoutInterval = min(timeout, 604_800)
         }
         for (header, headerValue) in headers ?? [:] {
             request.addValue(headerValue, forHTTPHeaderField: header)

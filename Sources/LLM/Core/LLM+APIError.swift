@@ -74,7 +74,9 @@ public extension LLM {
         /// Whether the same request might succeed later.
         public var isRetryable: Bool {
             switch kind {
-            case .rateLimited, .overloaded, .server, .transport: true
+            // OpenAI reports an empty account like a rate limit, but waiting doesn't help.
+            case .rateLimited: providerCode != "insufficient_quota"
+            case .overloaded, .server, .transport: true
             default: false
             }
         }
@@ -99,26 +101,51 @@ extension LLM.APIError {
             status: reply.status,
             providerCode: reported?.code,
             requestID: reply.requestID,
-            retryAfter: reply["retry-after"].flatMap(Double.init).map { .seconds($0) },
+            retryAfter: reply["retry-after"].flatMap { Self.delay($0) },
             body: text,
         )
     }
 
     /// An error reported inside a successful HTTP reply.
     init(reported: LLM.OpenAICompatibleAPI.ProviderErrorBody, reply: HTTPReply) {
+        let kind = Kind(code: reported.code) ?? .unknown
+        let isTooLong = [.unknown, .invalidRequest].contains(kind) && Kind.describesLength(reported.message)
         self.init(
-            kind: Kind(code: reported.code) ?? .unknown,
+            kind: isTooLong ? .contextLength : kind,
             message: reported.message,
             providerCode: reported.code,
             requestID: reply.requestID,
         )
+    }
+
+    /// A successful HTTP reply that should have been a stream of events, but has none.
+    init(insteadOfStream body: Data, reply: HTTPReply) {
+        if let reported = LLM.OpenAICompatibleAPI.ProviderErrorBody.find(in: body) {
+            self.init(reported: reported, reply: reply)
+        } else {
+            self.init(kind: .malformedResponse, message: "The reply isn't a stream of events.", requestID: reply.requestID)
+        }
+        self.body = String(decoding: body, as: UTF8.self)
+    }
+
+    /// Reads a `Retry-After` header, which holds either seconds or a date.
+    private static func delay(_ header: String) -> Duration? {
+        if let seconds = Double(header) {
+            // Anything else is a mistake, and some of it would crash `Duration`.
+            return (0 ... 1e9).contains(seconds) ? .seconds(seconds) : nil
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return formatter.date(from: header).map { .seconds(max(0, $0.timeIntervalSinceNow)) }
     }
 }
 
 private extension LLM.APIError.Kind {
     init(status: Int, code: String?, message: String?) {
         // Anthropic has no code for this, nor do OpenRouter and vLLM.
-        if status == 400, let message, message.hasPrefix("prompt is too long") || message.contains("maximum context length") {
+        if status == 400, let message, Self.describesLength(message) {
             self = .contextLength
             return
         }
@@ -133,9 +160,13 @@ private extension LLM.APIError.Kind {
         case 404: .notFound
         case 429: .rateLimited
         case 503, 529: .overloaded
-        case 500...: .server
+        case 408, 500...: .server
         default: .unknown
         }
+    }
+
+    static func describesLength(_ message: String) -> Bool {
+        message.hasPrefix("prompt is too long") || message.contains("maximum context length")
     }
 
     init?(code: String?) {

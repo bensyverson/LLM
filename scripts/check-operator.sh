@@ -14,12 +14,16 @@ clone="$work/Operator"
 mkdir -p "$work"
 
 if [ $# -gt 0 ]; then
+    # An empty argument would copy the whole disk.
+    [ -d "${1:+$1/}" ] || { echo "Not a folder: '$1'" >&2; exit 1; }
     mkdir -p "$clone"
     rsync -a --delete --exclude .build --exclude .git --exclude Packages "$1/" "$clone/"
 else
     if [ -d "$clone/.git" ]; then
         git -C "$clone" fetch --quiet --depth 1 origin main
         git -C "$clone" reset --quiet --hard FETCH_HEAD
+        # Files left by a checkout that was copied here earlier.
+        git -C "$clone" clean --quiet -ffd --exclude=/.build --exclude=/Packages
     else
         rm -rf "$clone"
         git clone --quiet --depth 1 https://github.com/bensyverson/Operator "$clone"
