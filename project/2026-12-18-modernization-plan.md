@@ -540,6 +540,8 @@ Phases 0 to 7, the Linux fixes and the migration guide are on `main`, pushed on 
 
 ### Next
 
+> **Update, 2026-12-20:** item 1 is done on Operator's local `main`, awaiting review and a push. OperativeKit has to move too. See `project/2026-12-20-handoff.md` in Operator.
+
 1. Move Operator to the new API, as its own project. Start it by setting up the shared rules there (the owner asked, 2026-12-20): `agents init github.com/bensyverson/agents-md`, enable the modules LLM uses, then cut its `AGENTS.md` head down to what is specific to Operator, as LLM's commit `7c2ad14` did.
 2. Deprecation warnings, once Operator has moved. Try them on a small part first (section 12).
 
