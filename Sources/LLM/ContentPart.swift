@@ -29,7 +29,9 @@ public extension LLM.OpenAICompatibleAPI {
 
         /// The text content if this is a `.text` part, `nil` otherwise.
         public var textContent: String? {
-            if case let .text(s) = self { return s }
+            if case let .text(s) = self {
+                return s
+            }
             return nil
         }
 

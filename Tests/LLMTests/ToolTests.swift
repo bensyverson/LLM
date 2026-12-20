@@ -209,15 +209,15 @@ import Testing
 @Test func `tool choice decode from string`() throws {
     let decoder = JSONDecoder()
 
-    let autoData = "\"auto\"".data(using: .utf8)!
+    let autoData = try #require("\"auto\"".data(using: .utf8))
     let auto = try decoder.decode(LLM.OpenAICompatibleAPI.ToolChoice.self, from: autoData)
     #expect(auto == .auto)
 
-    let requiredData = "\"required\"".data(using: .utf8)!
+    let requiredData = try #require("\"required\"".data(using: .utf8))
     let required = try decoder.decode(LLM.OpenAICompatibleAPI.ToolChoice.self, from: requiredData)
     #expect(required == .required)
 
-    let noneData = "\"none\"".data(using: .utf8)!
+    let noneData = try #require("\"none\"".data(using: .utf8))
     let none = try decoder.decode(LLM.OpenAICompatibleAPI.ToolChoice.self, from: noneData)
     #expect(none == .none)
 }

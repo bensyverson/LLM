@@ -80,7 +80,9 @@ public extension LLM {
 
             var results: [(Int, Int, Data)] = []
             for try await result in group {
-                if let r = result { results.append(r) }
+                if let r = result {
+                    results.append(r)
+                }
             }
             return results
         }
@@ -122,11 +124,9 @@ extension LLM {
 
     func cacheResize(_ data: Data, for key: ResizeCacheKey) {
         // FIFO eviction when cache is full
-        if resizeCache.count >= resizeCacheMaxSize {
-            if let firstKey = resizeCacheOrder.first {
-                resizeCache.removeValue(forKey: firstKey)
-                resizeCacheOrder.removeFirst()
-            }
+        if resizeCache.count >= resizeCacheMaxSize, let firstKey = resizeCacheOrder.first {
+            resizeCache.removeValue(forKey: firstKey)
+            resizeCacheOrder.removeFirst()
         }
         resizeCache[key] = data
         resizeCacheOrder.append(key)

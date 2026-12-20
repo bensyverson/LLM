@@ -201,7 +201,9 @@ public extension LLM.Conversation {
                 // Anthropic: only use maxTokens for output (thinking has separate budget)
                 // Fall back to the model's documented max, then a safe default
                 // Treat 0 as unset since Anthropic requires max_tokens >= 1
-                if let maxTokens = configuration.maxTokens, maxTokens > 0 { return maxTokens }
+                if let maxTokens = configuration.maxTokens, maxTokens > 0 {
+                    return maxTokens
+                }
                 return model.maxOutputTokens ?? 16384
             } else if usesGPT5Reasoning, configuration.inference == .reasoning, configuration.maxTokens == nil {
                 // GPT-5 and later with reasoning: if user doesn't specify maxTokens, don't set a limit

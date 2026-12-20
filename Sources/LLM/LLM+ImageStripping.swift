@@ -69,15 +69,21 @@ public extension LLM {
     /// Generates an XML stub for an image.
     static func imageStub(number: Int, filename: String?, description: String?) -> String {
         var attrs = "number=\"\(number)\""
-        if let filename { attrs += " name=\"\(filename)\"" }
-        if let description { attrs += " alt=\"\(description)\"" }
+        if let filename {
+            attrs += " name=\"\(filename)\""
+        }
+        if let description {
+            attrs += " alt=\"\(description)\""
+        }
         return "<image \(attrs)/>"
     }
 
     /// Generates an XML stub for a document.
     static func documentStub(number: Int, title: String?) -> String {
         var attrs = "number=\"\(number)\""
-        if let title { attrs += " title=\"\(title)\"" }
+        if let title {
+            attrs += " title=\"\(title)\""
+        }
         return "<document \(attrs)/>"
     }
 }

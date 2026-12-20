@@ -222,47 +222,47 @@ import Testing
 // MARK: - JSONValue Tests
 
 @Test func `json value decodes string`() throws {
-    let json = "\"hello\"".data(using: .utf8)!
+    let json = try #require("\"hello\"".data(using: .utf8))
     let value = try JSONDecoder().decode(JSONValue.self, from: json)
     #expect(value == .string("hello"))
     #expect(value.stringValue == "hello")
 }
 
 @Test func `json value decodes integer`() throws {
-    let json = "42".data(using: .utf8)!
+    let json = try #require("42".data(using: .utf8))
     let value = try JSONDecoder().decode(JSONValue.self, from: json)
     #expect(value == .integer(42))
     #expect(value.intValue == 42)
 }
 
 @Test func `json value decodes double`() throws {
-    let json = "3.14".data(using: .utf8)!
+    let json = try #require("3.14".data(using: .utf8))
     let value = try JSONDecoder().decode(JSONValue.self, from: json)
     #expect(value == .number(3.14))
     #expect(value.doubleValue == 3.14)
 }
 
 @Test func `json value decodes bool`() throws {
-    let json = "true".data(using: .utf8)!
+    let json = try #require("true".data(using: .utf8))
     let value = try JSONDecoder().decode(JSONValue.self, from: json)
     #expect(value == .bool(true))
     #expect(value.boolValue == true)
 }
 
 @Test func `json value decodes null`() throws {
-    let json = "null".data(using: .utf8)!
+    let json = try #require("null".data(using: .utf8))
     let value = try JSONDecoder().decode(JSONValue.self, from: json)
     #expect(value == .null)
 }
 
 @Test func `json value decodes array`() throws {
-    let json = "[1, \"two\", true]".data(using: .utf8)!
+    let json = try #require("[1, \"two\", true]".data(using: .utf8))
     let value = try JSONDecoder().decode(JSONValue.self, from: json)
     #expect(value == .array([.integer(1), .string("two"), .bool(true)]))
 }
 
 @Test func `json value decodes object`() throws {
-    let json = "{\"name\": \"test\", \"count\": 5}".data(using: .utf8)!
+    let json = try #require("{\"name\": \"test\", \"count\": 5}".data(using: .utf8))
     let value = try JSONDecoder().decode(JSONValue.self, from: json)
     #expect(value == .object(["name": .string("test"), "count": .integer(5)]))
 }

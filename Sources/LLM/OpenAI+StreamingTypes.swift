@@ -213,8 +213,12 @@ extension LLM.OpenAICompatibleAPI {
         // MARK: - OpenAI chunk processing
 
         mutating func processOpenAIChunk(_ chunk: OpenAIStreamChunk) {
-            if let chunkId = chunk.id { id = chunkId }
-            if let chunkModel = chunk.model { model = chunkModel }
+            if let chunkId = chunk.id {
+                id = chunkId
+            }
+            if let chunkModel = chunk.model {
+                model = chunkModel
+            }
 
             if let usage = chunk.usage {
                 promptTokens = usage.prompt_tokens
@@ -223,7 +227,9 @@ extension LLM.OpenAICompatibleAPI {
             }
 
             guard let choice = chunk.choices?.first else { return }
-            if let reason = choice.finish_reason { finishReason = reason }
+            if let reason = choice.finish_reason {
+                finishReason = reason
+            }
 
             if let content = choice.delta.content {
                 text += content
@@ -234,9 +240,15 @@ extension LLM.OpenAICompatibleAPI {
             if let tcChunks = choice.delta.tool_calls {
                 for tc in tcChunks {
                     var acc = toolCalls[tc.index] ?? ToolCallAccumulator()
-                    if let tcId = tc.id { acc.id = tcId }
-                    if let name = tc.function?.name { acc.name = name }
-                    if let args = tc.function?.arguments { acc.arguments += args }
+                    if let tcId = tc.id {
+                        acc.id = tcId
+                    }
+                    if let name = tc.function?.name {
+                        acc.name = name
+                    }
+                    if let args = tc.function?.arguments {
+                        acc.arguments += args
+                    }
                     toolCalls[tc.index] = acc
                 }
             }
@@ -249,7 +261,9 @@ extension LLM.OpenAICompatibleAPI {
             case "message_start":
                 if let msg = event.message {
                     id = msg.id
-                    if let m = msg.model { model = m }
+                    if let m = msg.model {
+                        model = m
+                    }
                     if let usage = msg.usage {
                         inputTokens = usage.input_tokens
                         cacheCreationInputTokens = usage.cache_creation_input_tokens
@@ -258,22 +272,24 @@ extension LLM.OpenAICompatibleAPI {
                 }
 
             case "content_block_start":
-                if let idx = event.index, let block = event.content_block {
-                    if block.type == "tool_use" {
-                        var acc = ToolCallAccumulator()
-                        acc.id = block.id ?? ""
-                        acc.name = block.name ?? ""
-                        toolCalls[idx] = acc
-                    }
+                if let idx = event.index, let block = event.content_block, block.type == "tool_use" {
+                    var acc = ToolCallAccumulator()
+                    acc.id = block.id ?? ""
+                    acc.name = block.name ?? ""
+                    toolCalls[idx] = acc
                 }
 
             case "content_block_delta":
                 if let delta = event.delta {
                     switch delta.type {
                     case "text_delta":
-                        if let t = delta.text { text += t }
+                        if let t = delta.text {
+                            text += t
+                        }
                     case "thinking_delta":
-                        if let t = delta.thinking { thinking += t }
+                        if let t = delta.thinking {
+                            thinking += t
+                        }
                     case "input_json_delta":
                         if let json = delta.partial_json, let idx = event.index {
                             toolCalls[idx]?.arguments += json

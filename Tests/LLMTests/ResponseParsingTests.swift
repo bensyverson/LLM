@@ -28,7 +28,7 @@ enum FixtureError: Error {
 // MARK: - OpenAI Response Parsing Tests
 
 @Test func `parse open AI chat response`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "chatcmpl-abc123def456",
       "object": "chat.completion",
@@ -51,7 +51,7 @@ enum FixtureError: Error {
       },
       "system_fingerprint": "fp_abc123"
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -76,7 +76,7 @@ enum FixtureError: Error {
 }
 
 @Test func `parse open AI tool call response`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "chatcmpl-xyz789",
       "object": "chat.completion",
@@ -108,7 +108,7 @@ enum FixtureError: Error {
         "total_tokens": 75
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -141,7 +141,7 @@ enum FixtureError: Error {
 // MARK: - Anthropic Response Parsing Tests
 
 @Test func `parse anthropic chat response`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "msg_01abc123def456",
       "model": "claude-opus-4-5",
@@ -156,7 +156,7 @@ enum FixtureError: Error {
         "output_tokens": 18
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -176,7 +176,7 @@ enum FixtureError: Error {
 }
 
 @Test func `parse anthropic thinking response`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "msg_thinking123",
       "model": "claude-sonnet-4-5",
@@ -195,7 +195,7 @@ enum FixtureError: Error {
         "output_tokens": 45
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -215,7 +215,7 @@ enum FixtureError: Error {
 }
 
 @Test func `parse anthropic tool use response`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "msg_tool456",
       "model": "claude-opus-4-5",
@@ -235,7 +235,7 @@ enum FixtureError: Error {
         "output_tokens": 30
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -260,7 +260,7 @@ enum FixtureError: Error {
 // MARK: - ChatCompletionResponse Usage Tests
 
 @Test func `chat completion response usage fields open AI format`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "test",
       "model": "gpt-5.2",
@@ -271,7 +271,7 @@ enum FixtureError: Error {
         "total_tokens": 150
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -284,7 +284,7 @@ enum FixtureError: Error {
 }
 
 @Test func `chat completion response usage fields anthropic format`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "test",
       "model": "claude-opus-4-5",
@@ -294,7 +294,7 @@ enum FixtureError: Error {
         "output_tokens": 50
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -394,12 +394,12 @@ enum FixtureError: Error {
 // MARK: - Edge Cases
 
 @Test func `parse response with minimal fields`() throws {
-    let json = """
+    let json = try #require("""
     {
       "model": "test-model",
       "usage": {}
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -411,7 +411,7 @@ enum FixtureError: Error {
 }
 
 @Test func `parse response multiple choices`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "test",
       "model": "gpt-5.2",
@@ -429,7 +429,7 @@ enum FixtureError: Error {
       ],
       "usage": {"total_tokens": 50}
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -440,7 +440,7 @@ enum FixtureError: Error {
 }
 
 @Test func `parse response multiple tool calls`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "test",
       "model": "gpt-5.2",
@@ -468,7 +468,7 @@ enum FixtureError: Error {
       ],
       "usage": {}
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -482,7 +482,7 @@ enum FixtureError: Error {
 // MARK: - Cache Usage Tests
 
 @Test func `chat completion response anthropic cache usage`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "msg_cache_test",
       "model": "claude-opus-4-5",
@@ -499,7 +499,7 @@ enum FixtureError: Error {
         "cache_read_input_tokens": 20
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -511,7 +511,7 @@ enum FixtureError: Error {
 }
 
 @Test func `chat completion response open AI cache usage`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "chatcmpl-cache",
       "model": "gpt-5.2",
@@ -531,7 +531,7 @@ enum FixtureError: Error {
         }
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)
@@ -543,7 +543,7 @@ enum FixtureError: Error {
 }
 
 @Test func `chat completion response no cache usage`() throws {
-    let json = """
+    let json = try #require("""
     {
       "id": "test",
       "model": "gpt-5.2",
@@ -554,7 +554,7 @@ enum FixtureError: Error {
         "total_tokens": 150
       }
     }
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let decoder = JSONDecoder()
     let response = try decoder.decode(LLM.OpenAICompatibleAPI.ChatCompletionResponse.self, from: json)

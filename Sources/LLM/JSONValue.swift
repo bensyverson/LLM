@@ -68,12 +68,16 @@ public enum JSONValue: Friendly {
     // MARK: - Convenience accessors
 
     public var stringValue: String? {
-        if case let .string(value) = self { return value }
+        if case let .string(value) = self {
+            return value
+        }
         return nil
     }
 
     public var intValue: Int? {
-        if case let .integer(value) = self { return value }
+        if case let .integer(value) = self {
+            return value
+        }
         return nil
     }
 
@@ -86,7 +90,9 @@ public enum JSONValue: Friendly {
     }
 
     public var boolValue: Bool? {
-        if case let .bool(value) = self { return value }
+        if case let .bool(value) = self {
+            return value
+        }
         return nil
     }
 }

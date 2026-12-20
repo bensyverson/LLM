@@ -12,9 +12,9 @@ import Testing
 // MARK: - OpenAI Stream Chunk Decoding
 
 @Test func `open AI stream chunk decodes text delta`() throws {
-    let json = """
+    let json = try #require("""
     {"id":"chatcmpl-abc","object":"chat.completion.chunk","model":"gpt-5.2","choices":[{"index":0,"delta":{"content":"Hello"},"finish_reason":null}]}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let chunk = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.OpenAIStreamChunk.self, from: json)
     #expect(chunk.id == "chatcmpl-abc")
@@ -24,18 +24,18 @@ import Testing
 }
 
 @Test func `open AI stream chunk decodes reasoning content`() throws {
-    let json = """
+    let json = try #require("""
     {"id":"chatcmpl-r1","object":"chat.completion.chunk","model":"gpt-5.2","choices":[{"index":0,"delta":{"reasoning_content":"thinking..."},"finish_reason":null}]}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let chunk = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.OpenAIStreamChunk.self, from: json)
     #expect(chunk.choices?.first?.delta.reasoning_content == "thinking...")
 }
 
 @Test func `open AI stream chunk decodes tool call delta`() throws {
-    let json = """
+    let json = try #require("""
     {"id":"chatcmpl-tc","object":"chat.completion.chunk","model":"gpt-5.2","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_123","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}]}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let chunk = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.OpenAIStreamChunk.self, from: json)
     let tc = try #require(chunk.choices?.first?.delta.tool_calls?.first)
@@ -45,9 +45,9 @@ import Testing
 }
 
 @Test func `open AI stream chunk decodes usage`() throws {
-    let json = """
+    let json = try #require("""
     {"id":"chatcmpl-u","object":"chat.completion.chunk","model":"gpt-5.2","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let chunk = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.OpenAIStreamChunk.self, from: json)
     #expect(chunk.usage?.prompt_tokens == 10)
@@ -56,9 +56,9 @@ import Testing
 }
 
 @Test func `open AI stream chunk decodes finish reason`() throws {
-    let json = """
+    let json = try #require("""
     {"id":"chatcmpl-f","object":"chat.completion.chunk","model":"gpt-5.2","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let chunk = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.OpenAIStreamChunk.self, from: json)
     #expect(chunk.choices?.first?.finish_reason == "stop")
@@ -67,9 +67,9 @@ import Testing
 // MARK: - Anthropic Stream Event Decoding
 
 @Test func `anthropic stream event decodes message start`() throws {
-    let json = """
+    let json = try #require("""
     {"type":"message_start","message":{"id":"msg_abc","model":"claude-opus-4-5","usage":{"input_tokens":12}}}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let event = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.AnthropicStreamEvent.self, from: json)
     #expect(event.type == "message_start")
@@ -79,9 +79,9 @@ import Testing
 }
 
 @Test func `anthropic stream event decodes content block start`() throws {
-    let json = """
+    let json = try #require("""
     {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let event = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.AnthropicStreamEvent.self, from: json)
     #expect(event.type == "content_block_start")
@@ -90,9 +90,9 @@ import Testing
 }
 
 @Test func `anthropic stream event decodes tool use block start`() throws {
-    let json = """
+    let json = try #require("""
     {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_abc","name":"get_weather"}}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let event = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.AnthropicStreamEvent.self, from: json)
     #expect(event.content_block?.type == "tool_use")
@@ -101,9 +101,9 @@ import Testing
 }
 
 @Test func `anthropic stream event decodes text delta`() throws {
-    let json = """
+    let json = try #require("""
     {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let event = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.AnthropicStreamEvent.self, from: json)
     #expect(event.type == "content_block_delta")
@@ -112,9 +112,9 @@ import Testing
 }
 
 @Test func `anthropic stream event decodes thinking delta`() throws {
-    let json = """
+    let json = try #require("""
     {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me think..."}}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let event = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.AnthropicStreamEvent.self, from: json)
     #expect(event.delta?.type == "thinking_delta")
@@ -122,9 +122,9 @@ import Testing
 }
 
 @Test func `anthropic stream event decodes input json delta`() throws {
-    let json = """
+    let json = try #require("""
     {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\\"loc"}}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let event = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.AnthropicStreamEvent.self, from: json)
     #expect(event.delta?.type == "input_json_delta")
@@ -132,9 +132,9 @@ import Testing
 }
 
 @Test func `anthropic stream event decodes message delta`() throws {
-    let json = """
+    let json = try #require("""
     {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":15}}
-    """.data(using: .utf8)!
+    """.data(using: .utf8))
 
     let event = try JSONDecoder().decode(LLM.OpenAICompatibleAPI.AnthropicStreamEvent.self, from: json)
     #expect(event.type == "message_delta")
