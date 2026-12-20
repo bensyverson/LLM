@@ -38,6 +38,7 @@ public extension LLM.OpenAICompatibleAPI {
             /// Lines before the first event that aren't part of one, such as an error sent instead of a stream.
             var strayLines: [String] = []
             private var hasData = false
+            private var isAtStart = true
 
             init(lines: Lines.AsyncIterator, includesDone: Bool = false) {
                 linesIterator = lines
@@ -50,7 +51,13 @@ public extension LLM.OpenAICompatibleAPI {
                 var currentEvent: String?
                 var dataLines: [String] = []
 
-                while let line = try await linesIterator.next() {
+                while var line = try await linesIterator.next() {
+                    // A stream may open with a byte order mark.
+                    if isAtStart, line.unicodeScalars.first == "\u{FEFF}" {
+                        line.unicodeScalars.removeFirst()
+                    }
+                    isAtStart = false
+
                     // Skip comments
                     if line.hasPrefix(":") {
                         continue

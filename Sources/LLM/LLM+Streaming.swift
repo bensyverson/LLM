@@ -238,13 +238,7 @@ extension LLM {
         let decoder = JSONDecoder()
 
         for try await event in parser {
-            // Split on newlines to handle providers (e.g. OpenRouter) that bundle
-            // multiple JSON chunks into a single SSE event's data field.
-            let jsonLines = event.data
-                .split(separator: "\n", omittingEmptySubsequences: true)
-                .map(String.init)
-
-            for jsonString in jsonLines {
+            for jsonString in event.chunks {
                 if jsonString == "[DONE]" {
                     isFinished = true
                     continue

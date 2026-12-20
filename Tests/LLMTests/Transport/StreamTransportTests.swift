@@ -52,6 +52,18 @@
             #expect(result.events == ["thinking", "text", "completed"])
         }
 
+        @Test func `one chunk over several data lines is read by either API`() async throws {
+            let split = "data: {\"choices\":[{\"index\":0,\ndata: \"delta\":{\"content\":\"Hi\"},\"finish_reason\":\"stop\"}]}\n\n"
+            let result = try await record(stream(from: StubServer(chunks: [split, "data: [DONE]\n\n"])))
+            #expect(result.text == "Hi")
+            #expect(result.completed?.warnings == [])
+
+            let server = StubServer(chunks: [split, "data: [DONE]\n\n"])
+            let response = try await LLM(provider: .other(server.url, apiKey: nil)).send(.init(model: "m", user: "Hi"))
+            #expect(response.text == "Hi")
+            #expect(response.warnings == [])
+        }
+
         // MARK: - Images
 
         @Test func `streaming says so when images became text, as a whole reply does`() async throws {

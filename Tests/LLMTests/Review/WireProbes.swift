@@ -132,14 +132,40 @@ struct WireProbes {
             chunk(#"{"content":"Hi"}"#, finish: #""stop""#),
         ]).response
         guard case let .reasoning(_, replay) = response?.message.content.first else { Issue.record("none"); return }
-        // Open finding, if a server ever numbers them so.
-        withKnownIssue("job mQ3pTG") { #expect(replay?.json["reasoning_details"]?.arrayValue?.count == 2) }
+        let details = replay?.json["reasoning_details"]?.arrayValue ?? []
+        #expect(details.map { $0["text"] } == [.string("A"), .string("B")])
+        #expect(details.map { $0["signature"] } == [.string("sA"), .string("sB")])
     }
 
-    /// Open finding. OpenRouter once sent pictures this way.
+    @Test func `a signature repeated on every piece doesn't split a thought`() throws {
+        func detail(_ text: String) -> String {
+            chunk(#"{"reasoning_details":[{"type":"reasoning.text","index":0,"text":"\#(text)","signature":"s"}]}"#)
+        }
+        let response = try run(ChatStream.self, [detail("A"), detail("B"), chunk(#"{"content":"Hi"}"#, finish: #""stop""#)]).response
+        guard case let .reasoning(_, replay) = response?.message.content.first else { Issue.record("none"); return }
+        #expect(replay?.json["reasoning_details"]?.arrayValue?.map { $0["text"] } == [.string("AB")])
+    }
+
+    /// OpenRouter once sent pictures this way.
     @Test func `members beside the content are kept or remarked on`() throws {
-        let response = try chat(#"{"content":"Here","images":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AA=="}}]}"#)
-        withKnownIssue("job mQ3pTG") { #expect(response.message.content.count > 1 || !response.warnings.isEmpty) }
+        let message = #"{"role":"assistant","content":"Here","function_call":null,"annotations":[],"images":[{"type":"image_url"}]}"#
+        let warnings = ["The reply also had images, which this library doesn't read."]
+        #expect(try chat(message).warnings == warnings)
+        let streamed = try run(ChatStream.self, [chunk(message), chunk(message), chunk("{}", finish: #""stop""#)]).response
+        #expect(streamed?.warnings == warnings)
+    }
+
+    /// Anthropic's documentation puts the details beside the stop reason. Its streams were never seen to refuse.
+    @Test func `a streamed Claude refusal says why`() throws {
+        let response = try run(MessagesStream.self, [
+            event("message_start", #""message":{"model":"m"}"#),
+            event("content_block_start", #""index":0,"content_block":{"type":"text","text":"Hello.."}"#),
+            event("message_delta", #""delta":{"stop_reason":"refusal","stop_details":{"type":"refusal","category":"cyber","explanation":null}}"#),
+            #"{"type":"message_stop"}"#,
+        ]).response
+        #expect(response?.stopReason == .refusal)
+        #expect(response?.text == "Hello..")
+        #expect(response?.warnings == ["The model refused: cyber"])
     }
 
     /// OpenAI wants content in every turn without a tool call, so a refusal goes back as a part of it.
@@ -222,7 +248,7 @@ struct WireProbes {
         #expect(pdf["messages"]?.arrayValue?.first?["content"]?.arrayValue?.first?["source"]?["type"] == .string("base64"))
     }
 
-    /// The tool gets the text as it arrived. Replay is an open finding: JSONValue holds whole numbers beyond Int as doubles.
+    /// JSONValue holds whole numbers beyond Int as doubles, so the text itself goes to the tool and back to Claude.
     @Test func `large numbers in tool calls are exact`() throws {
         let input = #"{"z": 1.0, "id": 12345678901234567890}"#
         let streamed = try run(MessagesStream.self, [
@@ -237,7 +263,8 @@ struct WireProbes {
         let body = try MessagesCoder.body(
             for: LLM.Request(model: "m", messages: [LLM.Message(role: .assistant, content: [.toolCall(call)])]), streaming: false,
         )
-        withKnownIssue("job zdreSg") { #expect(String(decoding: body, as: UTF8.self).contains("12345678901234567890")) }
+        #expect(String(decoding: body, as: UTF8.self).contains(#""input":{"z": 1.0, "id": 12345678901234567890},"#))
+        #expect(throws: Never.self) { try JSONDecoder().decode(JSONValue.self, from: body) }
     }
 
     /// Anthropic refuses an empty signature, which would block the conversation from then on.

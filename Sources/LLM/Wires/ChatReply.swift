@@ -44,8 +44,23 @@ enum ChatReply {
             response.stopReason = .refusal
             response.warnings.append("The model refused: \(refusal)")
         }
+        let unread = unreadMembers(of: message).keys.sorted()
+        if !unread.isEmpty {
+            response.warnings.append("The reply also had \(unread.joined(separator: ", ")), which this library doesn't read.")
+        }
         return response
     }
+
+    /// What a message or delta holds that this library has no place for, such as OpenRouter's `images`.
+    static func unreadMembers(of message: JSONValue) -> [String: JSONValue] {
+        (message.objectValue ?? [:]).filter { name, value in
+            !knownMembers.contains(name) && ![.null, .string(""), .array([]), .object([:])].contains(value)
+        }
+    }
+
+    private static let knownMembers: Set = [
+        "role", "content", "reasoning", "reasoning_content", "reasoning_details", "refusal", "audio", "tool_calls",
+    ]
 
     /// The readable reasoning a message or delta carries beside its content.
     static func reasoning(in message: JSONValue) -> String {

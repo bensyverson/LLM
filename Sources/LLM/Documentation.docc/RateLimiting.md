@@ -22,6 +22,9 @@ automatically** by reading rate limit headers from API responses.
 3. **Automatic throttling** — When the limiter's request or token budget is exhausted,
    subsequent calls sleep until the rate window resets.
 
+Limits belong to the provider, so all the models you use through one ``LLM/LLM`` share its limiter. Some providers report
+a different limit for each model. The latest reply's applies then, until another model answers.
+
 ### Supported headers
 
 | Provider | Request limit header | Token limit header |

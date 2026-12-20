@@ -29,6 +29,8 @@ struct ChatStream: ReplyStream {
     private var calls: [Call] = []
     private var thoughts = ThoughtSeparator()
     private var warnings: [String] = []
+    /// Members this library doesn't read. Only their names matter, for a warning.
+    private var unread: [String: JSONValue] = [:]
 
     /// Whether the server said the stream is over, rather than just stopping.
     private var isDone = false
@@ -41,8 +43,7 @@ struct ChatStream: ReplyStream {
 
     mutating func receive(_ payload: String) throws -> [LLM.Event] {
         var events: [LLM.Event] = []
-        // OpenRouter sometimes bundles several chunks into one event.
-        for line in payload.split(separator: "\n") {
+        for line in LLM.OpenAICompatibleAPI.SSEEvent(event: nil, data: payload).chunks {
             if line == "[DONE]" {
                 receiveDone()
                 continue
@@ -68,7 +69,7 @@ struct ChatStream: ReplyStream {
         // With audio on, OpenAI never gives a reason, even for a tool call.
         let hasContent = !parts.isEmpty || !calls.isEmpty || !sound.isEmpty || !transcript.isEmpty
         guard let finishReason = finishReason ?? (isDone && hasContent ? .string("stop") : nil) else { return }
-        var message: [String: JSONValue] = texts.mapValues(JSONValue.string)
+        var message = unread.merging(texts.mapValues(JSONValue.string)) { _, text in text }
         message["content"] = .array(parts)
         message["audio"] = .object(["data": .string(sound.base64EncodedString()), "transcript": .string(transcript)])
         message["reasoning_details"] = .array(details)
@@ -110,6 +111,7 @@ struct ChatStream: ReplyStream {
         }
         guard let delta = choice?["delta"] else { return [] }
 
+        unread.merge(ChatReply.unreadMembers(of: delta)) { _, new in new }
         var events: [LLM.Event] = []
         for field in ["reasoning", "reasoning_content", "refusal"] {
             if let text = delta[field]?.stringValue, !text.isEmpty {
@@ -197,7 +199,10 @@ struct ChatStream: ReplyStream {
 
     /// Readable details arrive in pieces that belong together; encrypted ones arrive whole.
     private mutating func add(_ detail: JSONValue) {
-        guard let last = details.last, last["type"] == detail["type"], last["index"] == detail["index"],
+        // A signature closes a thought, so text after it starts another, unless every piece repeats the signature.
+        let isNewThought = details.last?["signature"]?.stringValue?.isEmpty == false
+            && detail["text"]?.stringValue?.isEmpty == false && detail["signature"] != details.last?["signature"]
+        guard let last = details.last, !isNewThought, last["type"] == detail["type"], last["index"] == detail["index"],
               detail["type"] == .string("reasoning.text") || detail["type"] == .string("reasoning.summary")
         else {
             details.append(detail)

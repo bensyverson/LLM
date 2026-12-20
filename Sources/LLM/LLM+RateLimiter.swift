@@ -13,6 +13,9 @@ public extension LLM {
     /// when limits are exceeded. It starts with conservative defaults and adapts
     /// automatically when ``updateLimits(maxRequests:maxTokens:)`` is called with
     /// values parsed from provider response headers.
+    ///
+    /// Limits belong to the provider: each ``LLM`` has one limiter, which all its models share. Where a provider
+    /// reports a different limit for each model, the latest reply's applies.
     actor RateLimiter {
         private var requestCount = -1
         private var tokenCount = 0
@@ -20,7 +23,8 @@ public extension LLM {
         private(set) var maxTokens: Int
         private let interval: TimeInterval
         private let minDelay: TimeInterval
-        private var lastResetDate: Date
+        /// Not `Date`, because setting the system's clock back would lengthen a wait.
+        private var lastReset: ContinuousClock.Instant
 
         /// Creates a rate limiter with the given ceilings.
         ///
@@ -39,7 +43,7 @@ public extension LLM {
             self.maxTokens = maxTokens
             self.interval = interval
             self.minDelay = minDelay
-            lastResetDate = Date()
+            lastReset = .now
         }
 
         /// Updates the rate limit ceilings without resetting current counters.
@@ -69,21 +73,20 @@ public extension LLM {
         /// - Parameter tokens: The estimated number of tokens this request will consume.
         /// - Throws: `CancellationError` if the task is cancelled while waiting.
         public func acquire(tokens: Int) async throws {
-            let now = Date()
+            let now = ContinuousClock.now
             if requestCount == -1 {
-                lastResetDate = now
+                lastReset = now
                 requestCount = 0
                 tokenCount = 0
             }
-            let elapsed = now.timeIntervalSince(lastResetDate)
+            let elapsed = lastReset.duration(to: now)
             if requestCount >= maxRequests || tokenCount >= maxTokens {
-                if elapsed >= interval {
-                    lastResetDate = now
+                if elapsed >= .seconds(interval) {
+                    lastReset = now
                     requestCount = 0
                     tokenCount = 0
                 } else {
-                    let delay = interval - elapsed
-                    try await Task.sleep(for: .seconds(delay))
+                    try await Task.sleep(for: .seconds(interval) - elapsed)
                     try await acquire(tokens: tokens)
                     return
                 }

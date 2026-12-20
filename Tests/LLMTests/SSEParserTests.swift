@@ -25,6 +25,22 @@ import Testing
     #expect(events[1].data == "second event")
 }
 
+@Test func `sse parser skips a byte order mark`() async throws {
+    let events = try await parseSSE(["\u{FEFF}data: hello", "", "data: \u{FEFF}kept", ""])
+    #expect(events.map(\.data) == ["hello", "\u{FEFF}kept"])
+}
+
+/// Event data can hold one chunk, several on a line each, or one over several lines.
+@Test(arguments: [
+    (#"{"a":1}"#, [#"{"a":1}"#]),
+    ("{\"a\":1}\n{\"b\":2}\n[DONE]", [#"{"a":1}"#, #"{"b":2}"#, "[DONE]"]),
+    ("{\"a\":\n1}\n{\"b\":2}", ["{\"a\":\n1}", #"{"b":2}"#]),
+    ("{broken\n{\"b\":2}", ["{broken", #"{"b":2}"#]),
+])
+func `sse data is divided into chunks`(data: String, chunks: [String]) {
+    #expect(LLM.OpenAICompatibleAPI.SSEEvent(event: nil, data: data).chunks == chunks)
+}
+
 @Test func `sse parser parses event and data`() async throws {
     let lines = [
         "event: message_start",

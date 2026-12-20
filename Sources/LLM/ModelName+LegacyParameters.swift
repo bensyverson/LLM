@@ -62,6 +62,15 @@ extension LLM.OpenAICompatibleAPI.ModelName {
         isGPT5 || (provider.isOpenAI && !isLegacySamplingGPT)
     }
 
+    /// Whether `frequency_penalty` must be left out of requests to this provider.
+    ///
+    /// OpenAI's models refuse it whenever they reason. GPT-5.1 to 5.4 do that only when a request sets an effort.
+    func rejectsFrequencyPenalty(from provider: LLM.Provider, effort: LLM.OpenAICompatibleAPI.ChatCompletion.ReasoningEffort?) -> Bool {
+        guard provider.isOpenAI, !isLegacySamplingGPT else { return provider.isAnthropic }
+        let reasonsOnlyWhenAsked = rawValue.prefixMatch(of: /(ft:)?gpt-5\.[1-4]($|[^0-9])/) != nil
+        return effort != nil || !reasonsOnlyWhenAsked
+    }
+
     /// Whether reasoning follows GPT-5's rules: no output cap unless the caller sets one, and high effort by default.
     func usesGPT5ReasoningDefaults(from provider: LLM.Provider) -> Bool {
         isGPT5 || (provider.isOpenAI && isGPT5OrLater)

@@ -196,7 +196,6 @@ public extension LLM.Conversation {
         let skipTemp = model.rejectsSampling(from: provider) || configuration.inference == .reasoning
         // Anthropic forbids specifying both temperature and top_p
         let skipTopP = skipTemp || (isAnthropic && configuration.temperature != nil)
-        let skipFreq = isAnthropic
         let skipStop = model.rejectsStop(from: provider)
         let maxReasoningTokenCount = configuration.inference == .reasoning ? configuration.maxReasoningTokens ?? 1024 : 0
         // Token budget calculation differs between providers:
@@ -248,6 +247,8 @@ public extension LLM.Conversation {
             conversationMessages.append(LLM.OpenAICompatibleAPI.ChatMessage(content: systemPrompt, role: .system))
         }
         conversationMessages.append(contentsOf: messages)
+
+        let skipFreq = model.rejectsFrequencyPenalty(from: provider, effort: effectiveReasoningEffort)
 
         // Build system prompt - use array format with per-block cache_control for Anthropic
         let systemString: String? = (isAnthropic && !configuration.enableCaching) ? systemPrompt : (isAnthropic ? nil : nil)

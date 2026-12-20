@@ -157,6 +157,27 @@ struct CallersProbes {
         #expect(try body(LLM.Request(conversation: old, provider: openAI), openAI)["frequency_penalty"] == .number(0.5))
     }
 
+    /// OpenAI refuses a penalty whenever the model reasons (asked 2026-12-20).
+    @Test(arguments: [
+        ("gpt-4o", nil, true), ("ft:gpt-4.1-mini:me", nil, true),
+        ("gpt-5.2", nil, true), ("gpt-5.4", nil, true), ("gpt-5.4-nano", nil, true), ("gpt-5.4-nano", .low, false),
+        ("gpt-5.5", nil, false), ("gpt-6-luna", nil, false), ("gpt-9", nil, false), ("o3", nil, false),
+    ] as [(String, API.ChatCompletion.ReasoningEffort?, Bool)])
+    private func `a frequency penalty goes only to the OpenAI models that take it`(
+        model: String, effort: API.ChatCompletion.ReasoningEffort?, isSent: Bool,
+    ) {
+        let name = API.ModelName(rawValue: model)
+        let body = conversation(.init(model: name, frequencyPenalty: 0.5, reasoningEffort: effort))
+        let oneShot = LLM.ChatConfiguration(
+            systemPrompt: "S", user: "U", modelType: .fast, inference: .direct,
+            model: name, frequencyPenalty: 0.5, reasoningEffort: effort,
+        )
+        for request in [body.original.request(for: .openAI(apiKey: "k")), oneShot.original.request(for: .openAI(apiKey: "k"))] {
+            #expect(request.frequency_penalty == (isSent ? 0.5 : nil))
+        }
+        #expect(body.original.request(for: .lmStudio).frequency_penalty == 0.5)
+    }
+
     @Test func `a later system message survives on either of OpenAI's formats`() throws {
         let openAI = LLM.Provider.openAI(apiKey: "k")
         for stopTokens in [nil, ["END"]] {

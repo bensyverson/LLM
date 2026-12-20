@@ -565,4 +565,4 @@ LLM_LIVE_TESTS=1 LLM_LOCAL_PORT=8080 swift test --filter Live   # paid; needs th
 
 ### Still open
 
-- Images, PDFs and refusals on Responses and Messages are tested offline only.
+- Refusals are tested offline only; see `project/backlog.md`. (Images and PDFs passed live on Responses and Messages, 2026-12-20.)
