@@ -536,13 +536,12 @@ To reproduce the bug through the library, stream "What is 17*23?" with `.mistral
 
 ## 16. What is next
 
-Phases 0 to 7, the Linux fixes and the migration guide are committed on the local branch `llm-modernization`, not pushed. The owner allows commits to this branch without asking (2026-12-20); pushing still needs asking. The new API is public: `LLM+Send.swift`, `Core/`, `Decisions/`, and the guides.
+Phases 0 to 7, the Linux fixes and the migration guide are on `main`, pushed on 2026-12-20. Later pushes still need asking. The new API is public: `LLM+Send.swift`, `Core/`, `Decisions/`, and the guides.
 
 ### Next
 
-1. Push, once the owner agrees. The full review is done: see [the handoff](2026-12-20-handoff.md).
-2. Move Operator to the new API, as its own project. Start it by setting up the shared rules there (the owner asked, 2026-12-20): `agents init github.com/bensyverson/agents-md`, enable the modules LLM uses, then cut its `AGENTS.md` head down to what is specific to Operator, as LLM's commit `7c2ad14` did.
-3. Deprecation warnings, once Operator has moved. Try them on a small part first (section 12).
+1. Move Operator to the new API, as its own project. Start it by setting up the shared rules there (the owner asked, 2026-12-20): `agents init github.com/bensyverson/agents-md`, enable the modules LLM uses, then cut its `AGENTS.md` head down to what is specific to Operator, as LLM's commit `7c2ad14` did.
+2. Deprecation warnings, once Operator has moved. Try them on a small part first (section 12).
 
 The optional half of Phase 8, rebuilding the original API on the new core, is recommended against.
 
