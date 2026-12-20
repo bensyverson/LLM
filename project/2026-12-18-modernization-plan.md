@@ -541,7 +541,7 @@ Phases 0 to 7, the Linux fixes and the migration guide are committed on the loca
 ### Next
 
 1. A full code review of the branch, then push.
-2. Move Operator to the new API, as its own project.
+2. Move Operator to the new API, as its own project. Start it by setting up the shared rules there (the owner asked, 2026-12-20): `agents init github.com/bensyverson/agents-md`, enable the modules LLM uses, then cut its `AGENTS.md` head down to what is specific to Operator, as LLM's commit `7c2ad14` did.
 3. Deprecation warnings, once Operator has moved. Try them on a small part first (section 12).
 
 The optional half of Phase 8, rebuilding the original API on the new core, is recommended against.
