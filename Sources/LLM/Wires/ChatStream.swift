@@ -81,6 +81,9 @@ struct ChatStream: ReplyStream {
         root["choices"] = .array([.object(["message": .object(message), "finish_reason": finishReason])])
         var response = try ChatReply.response(from: .object(root), reply: reply)
         response.warnings += warnings
+        if self.finishReason == nil, sound.isEmpty, transcript.isEmpty, calls.isEmpty {
+            response.warnings.append("The stream ended without saying why, so the reply may be incomplete.")
+        }
         self.response = response
     }
 

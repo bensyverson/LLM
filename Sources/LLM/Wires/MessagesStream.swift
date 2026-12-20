@@ -100,8 +100,11 @@ struct MessagesStream: ReplyStream {
 
     private mutating func finish() throws {
         for (position, text) in inputs where !text.isEmpty {
-            // Text that doesn't parse was cut off, and is kept as it is for the caller to see.
-            blocks[position]?["input"] = (try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))) ?? .string(text)
+            // A client tool gets the text as it arrived, because decoding rounds large numbers.
+            // So does anyone looking at input that doesn't parse, which was cut off.
+            let isClientTool = toolIndexes[position] != nil
+            let input = isClientTool ? nil : try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
+            blocks[position]?["input"] = input ?? .string(text)
         }
         message["content"] = .array(blocks.sorted { $0.key < $1.key }.map { .object($0.value) })
         var response = try MessagesCoder.response(from: .object(message), reply: reply)

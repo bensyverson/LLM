@@ -92,3 +92,5 @@
 {"v":1,"rep":"n5Xiej","seq":92,"ts":1797778948506,"actor":"claude","type":"labeled","task":"Fogmw9","data":{"names":["reviewed"],"existing":[]}}
 {"v":1,"rep":"n5Xiej","seq":93,"ts":1797778948507,"actor":"claude","type":"labeled","task":"Zq6u5u","data":{"names":["reviewed"],"existing":[]}}
 {"v":1,"rep":"n5Xiej","seq":94,"ts":1797778948508,"actor":"claude","type":"labeled","task":"spI5vi","data":{"names":["reviewed"],"existing":[]}}
+{"v":1,"rep":"n5Xiej","seq":95,"ts":1797778983322,"actor":"claude","type":"done","task":"Ph8qPZ","data":{"note":"Fixed by rev-wires, red first where code changed, and integrated by the main thread.","cascade":false,"was_status":"available"}}
+{"v":1,"rep":"n5Xiej","seq":96,"ts":1797778983348,"actor":"claude","type":"labeled","task":"Ph8qPZ","data":{"names":["reviewed"],"existing":[]}}

@@ -111,10 +111,16 @@ struct WireProbes {
         }
     }
 
-    /// Open finding. The plan lets [DONE] complete a reply, for audio; text then ends without a word about it.
+    /// [DONE] completes a reply, because OpenAI's audio streams never give a reason. Anywhere else it may hide a cut.
     @Test func `DONE without a finish reason is remarked on`() throws {
         let response = try run(ChatStream.self, [chunk(#"{"content":"Once upon"}"#), "[DONE]"]).response
-        withKnownIssue("job ucmful") { #expect(response?.warnings.isEmpty == false) }
+        #expect(response?.text == "Once upon")
+        #expect(response?.warnings.count == 1)
+        let finished = try run(ChatStream.self, [chunk(#"{"content":"Hi"}"#, finish: #""stop""#), "[DONE]"]).response
+        #expect(finished?.warnings == [])
+        let spoken = try run(ChatStream.self, [chunk(#"{"audio":{"data":"AAA=","transcript":"Hi"}}"#), "[DONE]"]).response
+        #expect(spoken?.audio != nil)
+        #expect(spoken?.warnings == [])
     }
 
     @Test func `two signed thoughts at one index`() throws {
@@ -215,21 +221,39 @@ struct WireProbes {
         #expect(pdf["messages"]?.arrayValue?.first?["content"]?.arrayValue?.first?["source"]?["type"] == .string("base64"))
     }
 
-    /// Open finding: JSONValue holds whole numbers beyond Int as doubles.
+    /// The tool gets the text as it arrived. Replay is an open finding: JSONValue holds whole numbers beyond Int as doubles.
     @Test func `large numbers in tool calls are exact`() throws {
-        let input = #"{"id":12345678901234567890}"#
+        let input = #"{"z": 1.0, "id": 12345678901234567890}"#
         let streamed = try run(MessagesStream.self, [
             event("message_start", #""message":{"model":"m"}"#),
             event("content_block_start", #""index":0,"content_block":{"type":"tool_use","id":"t","name":"f","input":{}}"#),
-            event("content_block_delta", #""index":0,"delta":{"type":"input_json_delta","partial_json":"{\"id\":12345678901234567890}"}"#),
+            event("content_block_delta", #""index":0,"delta":{"type":"input_json_delta","partial_json":"{\"z\": 1.0, \"id\": "}"#),
+            event("content_block_delta", #""index":0,"delta":{"type":"input_json_delta","partial_json":"12345678901234567890}"}"#),
             #"{"type":"message_stop"}"#,
         ]).response
-        withKnownIssue("job zdreSg") { #expect(streamed?.toolCalls.first?.function.arguments == input) }
+        #expect(streamed?.toolCalls.first?.function.arguments == input)
         let call = LLM.OpenAICompatibleAPI.ToolCall(id: "t", function: LLM.OpenAICompatibleAPI.FunctionCall(name: "f", arguments: input))
         let body = try MessagesCoder.body(
             for: LLM.Request(model: "m", messages: [LLM.Message(role: .assistant, content: [.toolCall(call)])]), streaming: false,
         )
         withKnownIssue("job zdreSg") { #expect(String(decoding: body, as: UTF8.self).contains("12345678901234567890")) }
+    }
+
+    /// Anthropic refuses an empty signature, which would block the conversation from then on.
+    @Test(arguments: ["", #","signature":"""#])
+    func `thinking cut off before its signature isn't sent back`(signature: String) throws {
+        let response = try #require(run(MessagesStream.self, [
+            event("message_start", #""message":{"model":"m"}"#),
+            event("content_block_start", #""index":0,"content_block":{"type":"redacted_thinking","data":"x"}"#),
+            event("content_block_start", #""index":1,"content_block":{"type":"thinking","thinking":"","signature":"s"}"#),
+            event("content_block_start", #""index":2,"content_block":{"type":"thinking","thinking":""\#(signature)}"#),
+            event("content_block_delta", #""index":2,"delta":{"type":"thinking_delta","thinking":"Hm"}"#),
+            event("message_delta", #""delta":{"stop_reason":"max_tokens"}"#), #"{"type":"message_stop"}"#,
+        ]).response)
+        #expect(response.reasoning == "Hm")
+        #expect(response.message.content.last == .reasoning(text: "Hm", replay: nil))
+        let content = try sent(MessagesCoder.self, [response.message])["messages"]?.arrayValue?.first?["content"]
+        #expect(try content == parsed(#"[{"type":"redacted_thinking","data":"x"},{"type":"thinking","thinking":"","signature":"s"}]"#))
     }
 
     // MARK: - Stored history

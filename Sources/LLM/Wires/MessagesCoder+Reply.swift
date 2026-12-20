@@ -49,11 +49,14 @@ extension MessagesCoder {
         switch block["type"]?.stringValue {
         case "text":
             .text(block["text"]?.stringValue ?? "")
-        case "thinking", "redacted_thinking":
+        case "thinking":
+            // Without its signature the thought was cut off, and the API would refuse it from then on.
             .reasoning(
                 text: block["thinking"]?.stringValue ?? "",
-                replay: LLM.Opaque(wire: .messages, json: block),
+                replay: block["signature"]?.stringValue?.isEmpty == false ? LLM.Opaque(wire: .messages, json: block) : nil,
             )
+        case "redacted_thinking":
+            .reasoning(text: "", replay: LLM.Opaque(wire: .messages, json: block))
         case "tool_use":
             try .toolCall(LLM.OpenAICompatibleAPI.ToolCall(
                 id: block["id"]?.stringValue ?? "",
@@ -67,7 +70,7 @@ extension MessagesCoder {
         }
     }
 
-    /// Tool input as JSON text. A stream that was cut off leaves a string, which is already text.
+    /// Tool input as JSON text. A stream leaves a string, which is already text.
     private static func arguments(_ input: JSONValue?) throws -> String {
         if let fragment = input?.stringValue {
             return fragment
