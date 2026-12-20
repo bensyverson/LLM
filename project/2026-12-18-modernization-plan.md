@@ -1,6 +1,6 @@
 # LLM modernization plan
 
-Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 5 and 7 are done and accepted (2026-12-20). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
+Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 7 are done; Phase 6 awaits the owner's review (2026-12-20). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
 
 ## 1. Verdict on the hypothesis
 
@@ -487,6 +487,20 @@ Found while implementing Phase 7 (before Phase 6, as agreed). These replace sect
 - The live image check is unreliable on mistral-5-flash: it named the wrong colour in 3 of 10 identical requests, with the same bytes Phase 5 sent.
 - Live check: `swift test --filter AudioLive` with the keys exported. Passed on gpt-audio-1.5, gpt-6.3-astra, Gemini 3.8 Flash and gpt-audio through OpenRouter, mistral-5-flash and Voxtral Small.
 
+Found while implementing Phase 6:
+
+- **The answer types, which section 3 left open:** `Answer` has an `id` and a `value`, one of `.probability`, `.choice`, `.score`, `.refusal` or `.unknown(JSONValue)`. The accessors throw `AnswerError` (missing, refused or another kind) rather than `APIError`, since the request itself worked.
+- `DecisionResponse` also has a `requestID`, as `Response` does.
+- No questions, repeated ids and repeated options are refused before sending. System One keys them by name, so a server would keep only one of two. Every other limit is left to the server.
+- **OpenAI takes only text, an object or an array of objects as the state.** Anything else is `.unsupported` before sending, following Goodall's measurements.
+- What yes and no mean goes into OpenAI's instructions in the spelling Goodall measured. In the live test, gpt-6-luna gave identical answers directly and through OpenRouter, both descriptions included.
+- **Mistral has neither API** (404 on both paths, observed). System One is still tried there, so its own answer is what callers see.
+- `detail` errors, and a bare `message`, are now read from any failed request in the new API. Mistral's gateway errors used to come back as raw JSON.
+- The members of a state object are sent sorted, since `JSONValue` doesn't keep their order.
+- Left out, and additive later: OpenRouter's cost and serving host, a list of decision models (`models()` omits them), images, `box` and `multi_choice` questions, and OpenAI's conversations as input.
+- A refusal has never been drawn live; that mapping rests on OpenAI's documentation, as read by Goodall.
+- Live check: `swift test --filter DecisionLive` with the settings from section 16. Passed on gpt-6-luna, Jev 1.14 and gpt-6-luna-decisions through OpenRouter, and the local Qwen. `scripts/probe-providers.py --save decisions` records the fixtures.
+
 ## 15. Handoff notes
 
 Context from the planning session that is not stated elsewhere:
@@ -511,13 +525,13 @@ The first line is verbatim. The other two show the shapes: the visible answer st
 
 To reproduce the bug through the library, stream "What is 17*23?" with `.mistral` and `modelType: .flagship`: no text arrives and there is no error. `streamChat` is actor-isolated, so call it with `await`.
 
-## 16. After Phase 7
+## 16. After Phase 6
 
-Phases 0 to 5 and 7 are committed on the local branch `llm-modernization`, not pushed. The owner allows commits to this branch without asking (2026-12-20); pushing still needs asking. The new API is public: `LLM+Send.swift`, `Core/`, and the guide `SendingRequests.md`.
+Phases 0 to 7 are committed on the local branch `llm-modernization`, not pushed. The owner allows commits to this branch without asking (2026-12-20); pushing still needs asking. The new API is public: `LLM+Send.swift`, `Core/`, and the guide `SendingRequests.md`.
 
 ### Next
 
-Phase 6 (decisions), then Phase 8 (deprecations).
+The owner's review of Phase 6, then Phase 8 (deprecations).
 
 ### Checks
 

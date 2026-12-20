@@ -1,0 +1,47 @@
+{
+  "model": "typesafe/jev-1.14-20261014",
+  "answers": {
+    "team": {
+      "type": "choice",
+      "choice": "billing",
+      "probabilities": {
+        "technical": 0.04,
+        "billing": 0.96,
+        "sales": 0
+      },
+      "confidence": 0.94
+    },
+    "urgent": {
+      "type": "noul",
+      "noul": 0.96
+    },
+    "anger": {
+      "type": "score",
+      "score": 1.19,
+      "legend": {
+        "0": "Calm",
+        "1": "Annoyed",
+        "2": "Furious"
+      },
+      "probabilities": {
+        "0": 0,
+        "1": 0.81,
+        "2": 0.19
+      },
+      "confidence": 0.72
+    }
+  },
+  "usage": {
+    "input_tokens": 410,
+    "output_tokens": 68,
+    "cost": 1.722e-05,
+    "is_byok": false,
+    "cost_details": {
+      "upstream_inference_cost": 1.722e-05,
+      "upstream_inference_prompt_cost": 1.722e-05,
+      "upstream_inference_completions_cost": 0
+    }
+  },
+  "id": "gen-dec-1797776649-WypuVdQbojzDD2LSCrGd",
+  "provider": "TypeSafe"
+}

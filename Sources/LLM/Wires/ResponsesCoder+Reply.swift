@@ -83,7 +83,8 @@ extension ResponsesCoder {
         return parts.compactMap { $0["text"]?.stringValue }.joined(separator: "\n\n")
     }
 
-    private static func usage(_ usage: JSONValue?) -> LLM.Usage {
+    /// Reads token counts, which the Decisions API and System One name the same way.
+    static func usage(_ usage: JSONValue?) -> LLM.Usage {
         let cached = usage?["input_tokens_details"]?["cached_tokens"]?.intValue ?? 0
         let written = usage?["input_tokens_details"]?["cache_write_tokens"]?.intValue ?? 0
         let input = usage?["input_tokens"]?.intValue ?? 0

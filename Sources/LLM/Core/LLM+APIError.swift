@@ -8,7 +8,7 @@ import Foundation
 public extension LLM {
     /// A failed request, in the provider's own words where it gave any.
     ///
-    /// ``send(_:)``, ``stream(_:)``, ``models()`` and ``modelInfo(for:)`` report every failure this way,
+    /// ``send(_:)``, ``stream(_:)``, ``decide(_:)``, ``models()`` and ``modelInfo(for:)`` report every failure this way,
     /// apart from cancellation, which is a `CancellationError`.
     struct APIError: Error, Friendly {
         /// What went wrong, in terms that don't depend on the provider.
@@ -91,7 +91,7 @@ extension LLM.APIError: LocalizedError {
 extension LLM.APIError {
     /// An unsuccessful HTTP reply.
     init(reply: HTTPReply, body: Data) {
-        let reported = LLM.OpenAICompatibleAPI.ProviderErrorBody.find(in: body)
+        let reported = LLM.OpenAICompatibleAPI.ProviderErrorBody.find(inFailure: body)
         let text = String(decoding: body, as: UTF8.self)
         self.init(
             kind: Kind(status: reply.status, code: reported?.code, message: reported?.message),

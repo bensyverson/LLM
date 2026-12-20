@@ -47,6 +47,31 @@ extension LLM.OpenAICompatibleAPI {
             return ProviderErrorBody(reportedBy: value)
         }
 
+        /// Returns the error the body of a failed request reports, or `nil` if it reports none.
+        ///
+        /// This also reads shapes that would prove nothing in a successful reply: `{"message": …}`, and
+        /// `{"detail": …}` with a text, an object with a message, or a list naming each bad member.
+        static func find(inFailure data: Data) -> ProviderErrorBody? {
+            guard let value = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+            if let reported = ProviderErrorBody(reportedBy: value) {
+                return reported
+            }
+            let detail = value["detail"]
+            let problems = detail?.arrayValue?.compactMap { problem -> String? in
+                guard let message = problem["msg"]?.stringValue else { return nil }
+                let place = problem["loc"]?.arrayValue?.compactMap(text).joined(separator: ".") ?? ""
+                return place.isEmpty ? message : "\(place): \(message)"
+            }
+            let message = detail?.stringValue ?? detail?["message"]?.stringValue ?? problems?.joined(separator: "; ")
+                ?? value["message"]?.stringValue
+            return message.flatMap { $0.isEmpty ? nil : ProviderErrorBody(code: nil, message: $0) }
+        }
+
+        private init(code: String?, message: String) {
+            self.code = code
+            self.message = message
+        }
+
         private static func text(_ value: JSONValue?) -> String? {
             switch value {
             case let .string(text): text

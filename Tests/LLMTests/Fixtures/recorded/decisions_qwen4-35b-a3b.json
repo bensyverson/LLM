@@ -1,0 +1,38 @@
+{
+  "model": "local/qwen4-35b-a3b",
+  "answers": {
+    "team": {
+      "type": "choice",
+      "choice": "billing",
+      "probabilities": {
+        "technical": 0.0019446412109050911,
+        "billing": 0.9979116318496737,
+        "sales": 0.000143726939421116
+      },
+      "confidence": 0.9858934835928531
+    },
+    "urgent": {
+      "type": "noul",
+      "noul": 0.9995231678691513
+    },
+    "anger": {
+      "type": "score",
+      "score": 1.1845767267602938,
+      "legend": {
+        "0": "Calm",
+        "1": "Annoyed",
+        "2": "Furious"
+      },
+      "probabilities": {
+        "0": 0.0013990863515298548,
+        "1": 0.8126251005366463,
+        "2": 0.1859758131118238
+      },
+      "confidence": 0.5534005365855947
+    }
+  },
+  "usage": {
+    "input_tokens": 482,
+    "output_tokens": 0
+  }
+}

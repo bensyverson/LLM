@@ -77,7 +77,7 @@ extension LLM {
         return urlRequest
     }
 
-    private func adaptRateLimits(to reply: HTTPReply) async {
+    func adaptRateLimits(to reply: HTTPReply) async {
         if let info = RateLimitInfo.parse(headerLookup: { reply[$0] }, provider: provider) {
             await chatRateLimiter.updateLimits(maxRequests: info.requestLimit, maxTokens: info.tokenLimit)
         }

@@ -1,0 +1,65 @@
+{
+  "model": "gpt-6-luna",
+  "answers": [
+    {
+      "type": "choice",
+      "name": "team",
+      "choice": "billing",
+      "probabilities": [
+        {
+          "value": "technical",
+          "probability": 0.0
+        },
+        {
+          "value": "billing",
+          "probability": 1.0
+        },
+        {
+          "value": "sales",
+          "probability": 0.0
+        }
+      ],
+      "confidence": 1.0
+    },
+    {
+      "type": "predicate",
+      "name": "urgent",
+      "probability": 0.99
+    },
+    {
+      "type": "score",
+      "name": "anger",
+      "score": 1.12,
+      "probabilities": [
+        {
+          "value": 0,
+          "label": "Calm",
+          "probability": 0.01
+        },
+        {
+          "value": 1,
+          "label": "Annoyed",
+          "probability": 0.86
+        },
+        {
+          "value": 2,
+          "label": "Furious",
+          "probability": 0.13
+        }
+      ],
+      "confidence": 0.79
+    }
+  ],
+  "usage": {
+    "input_tokens": 410,
+    "input_tokens_details": {
+      "cached_tokens": 0,
+      "cache_write_tokens": 0
+    },
+    "output_tokens": 0,
+    "output_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "total_tokens": 410
+  }
+}

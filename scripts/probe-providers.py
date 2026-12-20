@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probe live provider behaviour that LLM's request shaping depends on.
 
-Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages|chat|media|catalog|understated|clips ...]
+Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages|chat|media|catalog|understated|clips|decisions ...]
 
 --save also writes each successful raw response to Tests/LLMTests/Fixtures/recorded,
 for use as a test fixture. Only response bodies are saved, never headers or keys.
@@ -15,6 +15,8 @@ of a replayed tool input matters to the thinking blocks that follow it.
 `understated` tries things those lists leave out, since a fact read from a list mustn't
 refuse a request that works.
 `clips` records audio replies, whole and streamed, then sends a clip to each API that may take one.
+`decisions` asks decision models one question of each kind, about a JSON state and a text one,
+then one question no server knows, to see the error. It also checks which APIs Mistral has.
 
 Models run in parallel, at most 8 at a time; each model's probes run in order.
 
@@ -565,6 +567,44 @@ def understated(model):
                "messages": [{"role": "user", "content": content}], **extra}), chat_summary, keep=False)
 
 
+TICKET = {"subject": "Payouts failing since Tuesday",
+          "body": "Help! My payouts have been failing for 3 days and I have staff to pay."}
+
+
+def decisions(model):
+    """System One everywhere but OpenAI, which has its own format. Saves the JSON-state replies."""
+    if "/" in model:
+        url, h = "https://openrouter.ai/api/v1/systemone", {"authorization": "Bearer " + KEYS["OPENROUTER_API_KEY"]}
+    elif model.startswith("mistral"):
+        url, h = "https://api.mistral.ai/v1/systemone", {"authorization": "Bearer " + KEYS["MISTRAL_API_KEY"]}
+    elif model.startswith("gpt"):
+        url, h = "https://api.openai.com/v1/decisions", {"authorization": "Bearer " + KEYS["OPENAI_API_KEY"]}
+    else:
+        url, h = "http://localhost:8080/v1/systemone", {}
+    team, urgent, anger = "Which team should handle this ticket?", "Does this ticket convey urgency?", "How frustrated is the customer?"
+    teams, levels = {"technical": "Bugs, outages", "billing": "Payments, payouts", "sales": None}, ["Calm", "Annoyed", "Furious"]
+    if model.startswith("gpt"):
+        def body(state, kind="predicate"):
+            wrapped = [{"type": "message", "role": "user", "content": [{"type": "input_json", "data": state}]}]
+            return {"model": model, "input": state if isinstance(state, str) else wrapped, "questions": [
+                {"type": "choice", "name": "team", "instructions": team,
+                 "choices": [{"value": k, **({"description": v} if v else {})} for k, v in teams.items()]},
+                {"type": kind, "name": "urgent", "instructions": urgent},
+                {"type": "score", "name": "anger", "instructions": anger, "levels": [{"label": l} for l in levels]}]}
+    else:
+        def body(state, kind="noul"):
+            return {"state": state, "model": model, "questions": {
+                "team": {"type": "choice", "instructions": team, "criteria": teams},
+                "urgent": {"type": kind, "instructions": urgent},
+                "anger": {"type": "score", "instructions": anger, "criteria": levels}}}
+    show = lambda b: json.dumps(b.get("answers"))[:400] + f" usage={b.get('usage')}"
+    report(f"decisions_{model}", *post(url, h, body(TICKET)), show)
+    report(f"decisions {model} text", *post(url, h, body(TICKET["body"])), show, keep=False)
+    report(f"decisions {model} unknown question", *post(url, h, body(TICKET, "vibe")), show, keep=False)
+    if model.startswith("mistral"):
+        report(f"decisions {model} OpenAI's path", *post(url.replace("systemone", "decisions"), h, body(TICKET)), show, keep=False)
+
+
 PROBES = {
     "reasoning": (reasoning, ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6-luna",
                               "qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5"]),
@@ -581,6 +621,8 @@ PROBES = {
     "catalog": (catalog, list(CATALOGS)),
     "understated": (understated, ["qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5",
                                   "mistralai/mistral-small-24b-instruct-2501"]),
+    "decisions": (decisions, ["gpt-6-luna", "typesafe/jev-1.14", "openai/gpt-6-luna-decisions", "qwen4-35b-a3b",
+                              "mistral-small-2603"]),
     "streams": (streams, ["mistral-large-4", "mistral-5-flash"]),
 }
 
