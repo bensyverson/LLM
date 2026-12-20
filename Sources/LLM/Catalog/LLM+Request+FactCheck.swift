@@ -16,9 +16,9 @@ extension LLM.Request {
             guard let last = efforts.last else {
                 throw unsupported("doesn't accept an effort")
             }
-            let others = efforts.dropLast().map(\.rawValue).joined(separator: ", ")
-            let list = others.isEmpty ? last.rawValue : "\(others) or \(last.rawValue)"
-            throw unsupported("accepts effort \(list), not \(effort.rawValue)")
+            let others = efforts.dropLast().map(Self.name).joined(separator: ", ")
+            let list = others.isEmpty ? Self.name(last) : "\(others) or \(Self.name(last))"
+            throw unsupported("accepts effort \(list), not \(Self.name(effort))")
         }
         if audio != nil, facts.audioOutput == false {
             throw unsupported("can't answer in audio")
@@ -38,6 +38,11 @@ extension LLM.Request {
         if temperature != nil || topP != nil, facts.sampling == false {
             throw unsupported("doesn't accept temperature or topP")
         }
+    }
+
+    /// How an effort is written in the message: as the caller writes it, `.off`, rather than as it is sent.
+    private static func name(_ effort: LLM.Effort) -> String {
+        effort == .off ? "off" : effort.rawValue
     }
 
     private func check(_ block: LLM.Block, against facts: LLM.ModelFacts) throws {

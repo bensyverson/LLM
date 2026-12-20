@@ -21,7 +21,10 @@ public extension LLM {
         }
 
         /// Don't think at all. Many models refuse this.
-        public static let none = Effort(rawValue: "none")
+        ///
+        /// This is sent as `none`, but isn't called that: in an optional place such as ``LLM/Request/effort``,
+        /// `.none` means no value at all, so nothing would be sent.
+        public static let off = Effort(rawValue: "none")
         /// Think as little as possible.
         public static let minimal = Effort(rawValue: "minimal")
         /// Think briefly, for speed and cost.

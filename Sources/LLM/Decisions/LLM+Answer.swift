@@ -18,7 +18,7 @@ public extension LLM {
             case score(Score)
             /// The model declined to answer this question.
             case refusal
-            /// A kind of answer the library doesn't know, as the provider sent it.
+            /// A kind of answer the library doesn't know, or one without a usable value (or with a probability outside 0 to 1), as the provider sent it.
             case unknown(JSONValue)
         }
 
@@ -79,6 +79,8 @@ public extension LLM {
             case refused
             /// The question has another kind of answer.
             case differentKind
+            /// The reply's answer has no usable value, or a kind this version doesn't know. See ``Answer/Value/unknown(_:)``.
+            case unreadable
         }
 
         /// The question's id.
@@ -101,6 +103,7 @@ extension LLM.AnswerError: LocalizedError {
         case .missing: "There is no answer to the question \"\(id)\"."
         case .refused: "The model declined to answer the question \"\(id)\"."
         case .differentKind: "The question \"\(id)\" has another kind of answer."
+        case .unreadable: "The answer to the question \"\(id)\" can't be read: it has no usable value, or a kind this version doesn't know."
         }
     }
 }

@@ -125,7 +125,7 @@ struct MessagesBodyTests {
     }
 
     @Test func `no effort means thinking is turned off`() throws {
-        #expect(try thinking("claude-haiku-5-5", LLM.Effort.none) == (parsed(#"{"type":"disabled"}"#), nil))
+        #expect(try thinking("claude-haiku-5-5", LLM.Effort.off) == (parsed(#"{"type":"disabled"}"#), nil))
     }
 
     // MARK: - History

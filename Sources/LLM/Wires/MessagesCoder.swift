@@ -33,7 +33,7 @@ enum MessagesCoder: WireCoder {
         }
 
         body["thinking"] = thinking(request)
-        if let effort = request.effort, effort != .none {
+        if let effort = request.effort, effort != .off {
             body["output_config"] = .object(["effort": .string(effort.rawValue)])
         }
         if !request.tools.isEmpty {
@@ -66,7 +66,7 @@ enum MessagesCoder: WireCoder {
     /// Current Claude models return empty thinking unless asked for a summary. Asking also turns
     /// thinking on, so models where it is off by default are only asked when the caller sets an effort.
     private static func thinking(_ request: LLM.Request) -> JSONValue? {
-        if request.effort == LLM.Effort.none {
+        if request.effort == LLM.Effort.off {
             return .object(["type": .string("disabled")])
         }
         let model = request.model

@@ -80,7 +80,7 @@ only yes-or-no questions, and the error's message says so.
 
 A model can also decline a single question. The other answers still count, so this isn't a failed request. Reading the
 declined one throws an ``LLM/LLM/AnswerError``, so that it can't pass for a no. So does reading an answer as the wrong
-kind, or one that isn't there.
+kind, one that isn't there, or one the library can't read: a kind it doesn't know, or a probability outside 0 to 1 (kept as ``LLM/LLM/Answer/Value/unknown(_:)``). A reply is an error only if none of its answers can be read.
 
 ## Topics
 

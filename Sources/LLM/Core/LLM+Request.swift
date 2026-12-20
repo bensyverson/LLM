@@ -42,6 +42,8 @@ public extension LLM {
         /// The tools the model may call.
         public var tools: [OpenAICompatibleAPI.ToolDefinition]
         /// Whether the model may, must or mustn't call a tool. `nil` leaves it to the provider.
+        ///
+        /// To forbid tools, write `OpenAICompatibleAPI.ToolChoice.none` in full: a bare `.none` here means `nil`.
         public var toolChoice: OpenAICompatibleAPI.ToolChoice?
         /// Whether the model may call several tools in one turn. `nil` leaves it to the provider.
         public var parallelToolCalls: Bool?

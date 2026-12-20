@@ -34,8 +34,8 @@ struct FactCheckTests {
             $0.effort = .medium
             $0.facts = LLM.ModelFacts(efforts: [.low, .high, .max])
         },
-        Case("one effort", "m accepts effort none, not low.") { $0.effort = .low; $0.facts = LLM.ModelFacts(efforts: [.none]) },
-        Case("no efforts", "m doesn't accept an effort.") { $0.effort = LLM.Effort.none; $0.facts = LLM.ModelFacts(efforts: []) },
+        Case("one effort", "m accepts effort off, not low.") { $0.effort = .low; $0.facts = LLM.ModelFacts(efforts: [.off]) },
+        Case("no efforts", "m doesn't accept an effort.") { $0.effort = LLM.Effort.off; $0.facts = LLM.ModelFacts(efforts: []) },
         Case("image", "m doesn't accept images.") {
             $0.messages = [.user([image])]
             $0.facts = LLM.ModelFacts(imageInput: false)

@@ -29,9 +29,9 @@ struct CatalogReadingTests {
             ),
             isDeprecated: false,
         ))
-        #expect(models["claude-haiku-5-5"]?.facts.efforts == [.none, .low, .medium, .high, .xhigh, .max], "Its thinking can be disabled")
-        #expect(models["claude-sonnet-4-6"]?.facts.efforts == [.none, .low, .medium, .high, .max])
-        #expect(models["claude-haiku-4-5-20251001"]?.facts.efforts == [.none], "It refuses every effort but can be told not to think")
+        #expect(models["claude-haiku-5-5"]?.facts.efforts == [.off, .low, .medium, .high, .xhigh, .max], "Its thinking can be disabled")
+        #expect(models["claude-sonnet-4-6"]?.facts.efforts == [.off, .low, .medium, .high, .max])
+        #expect(models["claude-haiku-4-5-20251001"]?.facts.efforts == [.off], "It refuses every effort but can be told not to think")
         #expect(models["claude-opus-4-5-20251101"]?.isDeprecated == true)
     }
 
@@ -44,7 +44,7 @@ struct CatalogReadingTests {
             ),
             isDeprecated: false,
         ))
-        #expect(models["mistral-small-2603"]?.facts.efforts == [.none, .high])
+        #expect(models["mistral-small-2603"]?.facts.efforts == [.off, .high])
         #expect(models["mistral-large-2512"]?.facts.efforts == [], "It refuses even none")
         #expect(models["codestral-2508"]?.facts.imageInput == false)
         #expect(models["codestral-2508"]?.facts.pdfInput == nil, "It reads PDFs, though the list doesn't say so")
@@ -67,7 +67,7 @@ struct CatalogReadingTests {
             ),
             isDeprecated: false,
         ))
-        #expect(models["openai/gpt-6-luna"]?.facts.efforts == [.none, .low, .medium, .high, .xhigh, .max])
+        #expect(models["openai/gpt-6-luna"]?.facts.efforts == [.off, .low, .medium, .high, .xhigh, .max])
         #expect(models["openai/gpt-6-luna"]?.facts.sampling == false)
         #expect(models["mistralai/mistral-5-flash"]?.facts.sampling == nil, "It takes top_p but not temperature")
         #expect(models["mistralai/mistral-5-flash"]?.facts.pdfInput == nil, "OpenRouter reads PDFs for models that can't")
@@ -76,7 +76,7 @@ struct CatalogReadingTests {
         #expect(models["google/gemini-3.7-flash"]?.isDeprecated == true)
 
         let plain = try #require(models["mistralai/mistral-small-24b-instruct-2501"]).facts
-        #expect(plain.efforts == [.none], "It never thinks")
+        #expect(plain.efforts == [.off], "It never thinks")
         #expect(plain.imageInput == false)
         #expect(plain.tools == false)
         #expect(plain.forcedToolChoice == false)
@@ -94,7 +94,7 @@ struct CatalogReadingTests {
             id: "qwen4-35b-a3b",
             facts: LLM.ModelFacts(
                 // The list leaves out none, which the server accepts.
-                efforts: [.none, .low, .high, .xhigh], imageInput: true, pdfInput: true, audioInput: false, contextWindow: 262_144,
+                efforts: [.off, .low, .high, .xhigh], imageInput: true, pdfInput: true, audioInput: false, contextWindow: 262_144,
             ),
         ))
     }

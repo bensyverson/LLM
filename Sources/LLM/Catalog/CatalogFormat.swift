@@ -119,11 +119,12 @@ enum CatalogFormat {
         facts.contextWindow = entry["context_length"]?.intValue
         facts.maxOutputTokens = entry["top_provider"]?["max_completion_tokens"]?.intValue
 
-        let parameters = entry["supported_parameters"]?.strings
+        // An empty list says nothing, as a missing one does.
+        let parameters = entry["supported_parameters"]?.strings.flatMap { $0.isEmpty ? nil : $0 }
         if let efforts = entry["reasoning"]?["supported_efforts"]?.strings {
             facts.efforts = Self.ladder(efforts)
         } else if let parameters, entry["reasoning"]?.objectValue == nil, !parameters.contains("reasoning") {
-            facts.efforts = [.none] // it never thinks, and OpenRouter ignores any effort without a word
+            facts.efforts = [.off] // it never thinks, and OpenRouter ignores any effort without a word
         }
         if let parameters {
             facts.tools = parameters.contains("tools")
@@ -149,7 +150,7 @@ enum CatalogFormat {
 
     /// Puts efforts in order, with any the library doesn't know at the end.
     private static func ladder(_ names: [String]) -> [LLM.Effort] {
-        let known: [LLM.Effort] = [.none, .minimal, .low, .medium, .high, .xhigh, .max]
+        let known: [LLM.Effort] = [.off, .minimal, .low, .medium, .high, .xhigh, .max]
         let unknown = Set(names).subtracting(known.map(\.rawValue)).sorted()
         return known.filter { names.contains($0.rawValue) } + unknown.map(LLM.Effort.init(rawValue:))
     }

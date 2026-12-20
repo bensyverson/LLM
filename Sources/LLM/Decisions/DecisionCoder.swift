@@ -22,6 +22,14 @@ protocol DecisionCoder {
     static func value(of answer: JSONValue) -> LLM.Answer.Value?
 }
 
+private extension LLM.Answer.Value {
+    /// A probability is between 0 and 1. Other values aren't range-checked.
+    var isInRange: Bool {
+        guard case let .probability(probability) = self else { return true }
+        return (0 ... 1).contains(probability)
+    }
+}
+
 extension DecisionCoder {
     /// Reads a successful HTTP reply.
     static func response(
@@ -37,14 +45,20 @@ extension DecisionCoder {
         if let reported = LLM.OpenAICompatibleAPI.ProviderErrorBody(reportedBy: root) {
             throw LLM.APIError(reported: reported, reply: reply)
         }
-        let answers: [LLM.Answer] = try request.questions.compactMap { question in
+        // An answer that can't be read is kept as it came, so that it can't pass for a no, and the others still count.
+        var unreadable: [String] = []
+        let answers: [LLM.Answer] = request.questions.compactMap { question in
             guard let answer = root["answers"].flatMap({ Self.answer(to: question.id, in: $0) }) else { return nil }
-            guard let value = value(of: answer) else {
-                throw malformed("The answer to \"\(question.id)\" has no value.")
+            guard let value = value(of: answer), value.isInRange else {
+                unreadable.append(question.id)
+                return LLM.Answer(id: question.id, value: .unknown(answer))
             }
             return LLM.Answer(id: question.id, value: value)
         }
-        guard !answers.isEmpty else {
+        guard answers.count > unreadable.count else {
+            if let first = unreadable.first {
+                throw malformed("The answer to \"\(first)\" has no usable value.")
+            }
             throw malformed("The reply doesn't answer any of the questions.")
         }
         return LLM.DecisionResponse(
