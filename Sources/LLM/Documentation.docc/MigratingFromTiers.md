@@ -110,13 +110,16 @@ request.messages += [response.message, .toolResults(response.toolCalls.map { cal
 
 ### Bring stored conversations along
 
-Decode them as before, then convert them:
+Decode them as before, name the model to go on with, then convert them:
 
 ```swift
-let old = try JSONDecoder().decode(LLM.Conversation.self, from: data)
-var request = LLM.Request(conversation: old, provider: await llm.provider)
-request.model = "claude-opus-5-5"
+var old = try JSONDecoder().decode(LLM.Conversation.self, from: data)
+old.configuration.model = "claude-opus-5-5"
+let request = LLM.Request(conversation: old, provider: await llm.provider)
 ```
+
+Set the model before converting, not after. Settings are carried over in the form that model takes, and another
+may refuse them.
 
 Store ``LLM/LLM/Request`` or its messages from then on. The original format leaves out PDFs and the model's reasoning,
 so those can't be recovered from a conversation that has been stored.
@@ -143,7 +146,8 @@ A model that declines to answer no longer throws. Check for ``LLM/LLM/StopReason
   ``LLM/LLM/Request/maxOutputTokens`` to cap them.
 - **Images aren't resized or described for you.** Resize large ones once, before you add them.
 - **Token counts separate cached input.** For the size of the prompt, use ``LLM/LLM/Usage/totalInputTokens``.
-- **OpenAI requests use the Responses API**, which has no stop sequences.
+- **OpenAI requests use the Responses API**, which has no stop sequences. A stored GPT-4 conversation that
+  uses them is converted to a request that stays on Chat Completions.
 - **Batches** take their bodies from ``LLM/LLM/body(for:provider:)``, in place of `request(for:)`.
 
 ## Topics

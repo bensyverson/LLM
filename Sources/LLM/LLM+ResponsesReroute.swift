@@ -13,6 +13,12 @@ extension LLM.OpenAICompatibleAPI.ChatCompletion {
     func needsResponses(from provider: LLM.Provider) -> Bool {
         provider.isOpenAI && model.isGPT5OrLater && tools?.isEmpty == false
     }
+
+    /// What the caller should know was lost by sending this request to Responses.
+    fileprivate var rerouteWarnings: [String] {
+        guard messages.contains(where: { $0.name?.isEmpty == false }) else { return [] }
+        return ["The names on messages weren't sent, because OpenAI's Responses API has no place for them."]
+    }
 }
 
 extension LLM {
@@ -24,9 +30,9 @@ extension LLM {
         do {
             let response = try await send(Request(request, inference: inference), through: ResponsesCoder.self)
             // Chat Completions sends empty text, not none, when the model runs out of tokens while reasoning.
-            let isEmptyAnswer = response.toolCalls.isEmpty && response.stopReason != .refusal
+            let isEmptyAnswer = response.toolCalls.isEmpty && !response.holdsRefusal
             let text = response.text ?? (isEmptyAnswer ? "" : nil)
-            return (OpenAICompatibleAPI.ChatCompletionResponse(response, text: text), response.warnings)
+            return (OpenAICompatibleAPI.ChatCompletionResponse(response, text: text), response.warnings + request.rerouteWarnings)
         } catch let error as APIError {
             throw error.asOriginalError
         }
@@ -47,7 +53,7 @@ extension LLM {
                 case .audio, .completed: break
                 }
             }
-            return (OpenAICompatibleAPI.ChatCompletionResponse(response, text: response.text), response.warnings)
+            return (OpenAICompatibleAPI.ChatCompletionResponse(response, text: response.text), response.warnings + request.rerouteWarnings)
         } catch let error as APIError {
             throw error.asOriginalError
         }
@@ -69,9 +75,21 @@ extension LLM.Request {
         effort = chat.reasoning_effort.map { LLM.Effort(rawValue: $0.rawValue) }
         // OpenAI can require organization verification for summaries, so ask only for callers who want reasoning.
         reasoningDisplay = inference == .reasoning ? .summarized : .omitted
-        maxOutputTokens = chat.max_completion_tokens
+        // Responses refuses a limit under 16, where Chat Completions takes any.
+        maxOutputTokens = chat.max_completion_tokens.map { max($0, 16) }
         temperature = chat.temperature
         topP = chat.top_p
+    }
+}
+
+private extension LLM.Response {
+    /// Whether the model itself declined, in words of its own. A reply cut off by OpenAI's content
+    /// filter has the same stop reason, but the original API tells the two apart.
+    var holdsRefusal: Bool {
+        message.content.contains { block in
+            guard case let .opaque(opaque) = block else { return false }
+            return opaque.json["content"]?.arrayValue?.contains { $0["refusal"] != nil } == true
+        }
     }
 }
 
@@ -82,6 +100,7 @@ private extension LLM.OpenAICompatibleAPI.ChatCompletionResponse {
         let reason = switch response.stopReason {
         case .toolUse: "tool_calls"
         case .maxTokens: "length"
+        case .refusal where !response.holdsRefusal: "content_filter"
         case .endTurn, .refusal: "stop"
         default: response.stopReason.rawValue
         }

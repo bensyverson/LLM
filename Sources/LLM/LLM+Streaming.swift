@@ -180,6 +180,7 @@ extension LLM {
     ) async throws where Lines.Element == String {
         var accumulator = OpenAICompatibleAPI.StreamAccumulator()
         var warnings: [String] = []
+        let parser = OpenAICompatibleAPI.SSEParser(lines: OpenAICompatibleAPI.ErrorBodyLines(lines: parser.lines))
 
         if isAnthropic {
             try await processAnthropicStream(

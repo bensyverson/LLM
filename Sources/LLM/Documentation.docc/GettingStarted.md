@@ -125,5 +125,10 @@ With `.reasoning`, GPT-5 and later OpenAI models use high effort and no output l
 
 OpenAI requests that carry tools and name GPT-5 or later go to OpenAI's Responses API, because those
 models refuse tools on Chat Completions when they reason. You use the same methods and get the same
-``LLM/LLM/ConversationResponse``, with three differences: `frequencyPenalty` isn't sent, PDFs reach the
-model instead of a placeholder, and a stream that breaks off early throws.
+``LLM/LLM/ConversationResponse``, with these differences:
+
+- `frequencyPenalty` isn't sent.
+- The names on messages aren't sent either, and a warning on the reply says so.
+- A `maxTokens` below 16 becomes 16, the least that API accepts.
+- PDFs reach the model instead of a placeholder.
+- A stream that breaks off early throws.

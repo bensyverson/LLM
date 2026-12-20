@@ -73,6 +73,12 @@ struct ConversationUpgradeTests {
         #expect(claude.caching == .automatic(ttl: .oneHour))
     }
 
+    /// OpenAI refuses this setting in a request without tools.
+    @Test func `a setting about tools needs tools`() {
+        let request = LLM.Request(conversation: conversation(.init(model: .gpt4o, parallelToolCalls: true)), provider: openAI)
+        #expect(request.parallelToolCalls == nil)
+    }
+
     @Test func `settings the new format refuses are left out`() {
         let request = LLM.Request(conversation: conversation(.init(
             model: "gpt-6.2-sol", temperature: 0.5, frequencyPenalty: 0.1, stopTokens: ["x"],

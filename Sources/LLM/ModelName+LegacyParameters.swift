@@ -49,8 +49,10 @@ extension LLM.OpenAICompatibleAPI.ModelName {
     }
 
     /// Whether `temperature` and `top_p` must be left out of requests to this provider.
+    ///
+    /// On a local server, a name with `claude` in it is another model trained on Claude's answers.
     func rejectsSampling(from provider: LLM.Provider) -> Bool {
-        rejectsStop(from: provider) || alwaysSkipSamplingParams
+        rejectsStop(from: provider) || (alwaysSkipSamplingParams && !provider.isLocal)
     }
 
     /// Whether `stop` must be left out of OpenAI-format requests to this provider.

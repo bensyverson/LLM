@@ -13,9 +13,10 @@ import Testing
 struct MigrationGuideTests {
     @Test func `a stored conversation can be decoded and converted`() throws {
         let stored = try JSONEncoder().encode(LLM.Conversation(systemPrompt: "Be brief.").addingUserMessage("Hi"))
-        let old = try JSONDecoder().decode(LLM.Conversation.self, from: stored)
-        var request = LLM.Request(conversation: old, provider: .anthropic(apiKey: "k"))
-        request.model = "claude-opus-5-5"
+        var old = try JSONDecoder().decode(LLM.Conversation.self, from: stored)
+        old.configuration.model = "claude-opus-5-5"
+        let request = LLM.Request(conversation: old, provider: .anthropic(apiKey: "k"))
+        #expect(request.model == "claude-opus-5-5")
         #expect(request.system == "Be brief.")
         #expect(request.messages == [.user("Hi")])
     }

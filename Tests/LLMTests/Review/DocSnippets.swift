@@ -138,9 +138,10 @@ private func docSnippets(
     migrated.messages += [response.message, .toolResults(response.toolCalls.map { call in
         LLM.ToolResult(id: call.id, content: [.text(run(call))])
     })]
-    let old = try JSONDecoder().decode(LLM.Conversation.self, from: data)
-    var converted = await LLM.Request(conversation: old, provider: llm.provider)
-    converted.model = "claude-opus-5-5"
+    var old = try JSONDecoder().decode(LLM.Conversation.self, from: data)
+    old.configuration.model = "claude-opus-5-5"
+    let converted = await LLM.Request(conversation: old, provider: llm.provider)
+    _ = converted
     do {} catch let error as LLM.APIError where error.kind == .rateLimited { _ = error }
 
     // LLM+Catalog.swift doc comment, LLM+Decide.swift doc comment
