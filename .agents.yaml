@@ -13,3 +13,6 @@ modules:
   - harness
   - review
   - subagent
+  - cli-design
+  - stage-pilot
+  - swift

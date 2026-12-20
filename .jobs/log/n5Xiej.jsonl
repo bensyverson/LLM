@@ -8,3 +8,4 @@
 {"v":1,"rep":"n5Xiej","seq":8,"ts":1797778271925,"actor":"claude","type":"criteria_added","task":"i2dVsf","data":{"criteria":[{"label":"Every finding has a probe or a trace with file and line","state":"pending","short_id":"6zk","sort_key":"Uzzzzz"}]}}
 {"v":1,"rep":"n5Xiej","seq":9,"ts":1797778271943,"actor":"claude","type":"created","task":"spI5vi","data":{"short_id":"spI5vi","parent_id":"jzNxCk","title":"Review: decisions, catalogs, public API and docs","description":"","sort_key":"V00002"}}
 {"v":1,"rep":"n5Xiej","seq":10,"ts":1797778271950,"actor":"claude","type":"criteria_added","task":"spI5vi","data":{"criteria":[{"label":"Every finding has a probe or a trace with file and line","state":"pending","short_id":"kEc","sort_key":"Uzzzzz"}]}}
+{"v":1,"rep":"n5Xiej","seq":11,"ts":1797778346968,"actor":"rev-callers","type":"claimed","task":"zw3Edj","data":{"duration":"2h","expires_at":1797785546}}

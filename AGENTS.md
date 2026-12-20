@@ -1,80 +1,46 @@
-IMPORTANT: As you're implementing features, be sure to keep the [DocC documentation](./Sources/LLM/Documentation.docc/)  up to date, updating [README](README.md) only if a new documentation file has been added, or if new users MUST know about your changes.
+IMPORTANT: As you implement features, keep the [DocC documentation](./Sources/LLM/Documentation.docc/) up to date; update [README.md](README.md) only when a doc file is added or new users must know.
 
 ## Overview
 
-You are working on LLM, a unified Swift library for OpenAI, Anthropic, and OpenAI-compatible LLM providers.
+You are working on LLM, a Swift package that gives OpenAI, Anthropic, Mistral, OpenRouter and OpenAI-compatible local servers one async interface. It is a library (`LLM`) with a small command-line tool over it (`llm-cli`), for macOS 15+, iOS 18+ and Linux.
 
-## Documentation
+It holds two APIs side by side:
 
-When you need additional context, consult the docs:
+- **The new API** names an exact model: `send`, `stream`, `decide` and `models()`. The neutral types are in `Core/`, each provider's format in `Wires/`, decisions in `Decisions/`, model facts in `Catalog/`, and the network in `Transport/`. New work goes here.
+- **The original API** picks a model by tier: `ChatConfiguration`, `Conversation`, `streamChat`. It is the files directly in `Sources/LLM/`. Fix bugs in it, but don't extend it.
 
-- [README.md](README.md) - Project overview and quick start
-- [DocC documentation](./Sources/LLM/Documentation.docc/) - A deeper-dive into LLM
+**[Operator](https://github.com/bensyverson/Operator)** is the agent loop built on LLM: many requests, running tools, budgets. LLM is one request and one reply. Operator tracks LLM's `main`, so a push reaches it at once.
 
-API documentation is generated with DocC: `swift package generate-documentation --target LLM`. Ensure any new or updated code keeps our DocC annotations up to date with 100% coverage.
+Review baseline: 2026-12-20T00:00:00Z
 
-## General
+## What to read, when
 
-- If a requirement is ambiguous or could be solved in several ways, choose the most idiomatic way to solve the problem in Swift if that would resolve the ambiguity.
-- If the ambiguity is more about the requirement itself, or you face an architectural question, don't make a decision—stop and ask the user instead.
-- Avoid dependencies unless the required functionality would be unreasonable to re-implement. If you MUST bring in a dependency, get the user's permission first.
-- If a routine is more fragile or more complex than a simple CRUD operation, always write a unit test to verify a correct implementation.
+| Situation | Read |
+|---|---|
+| New to LLM | [README.md](README.md), then DocC [GettingStarted](Sources/LLM/Documentation.docc/GettingStarted.md) |
+| Before changing requests, replies, streaming, errors or provider formats | DocC [SendingRequests](Sources/LLM/Documentation.docc/SendingRequests.md) |
+| Before changing decisions | DocC [MakingDecisions](Sources/LLM/Documentation.docc/MakingDecisions.md) |
+| Before changing the original API, or how people move off it | DocC [MigratingFromTiers](Sources/LLM/Documentation.docc/MigratingFromTiers.md), [StreamingGuide](Sources/LLM/Documentation.docc/StreamingGuide.md) and [ToolsGuide](Sources/LLM/Documentation.docc/ToolsGuide.md) |
+| Before changing images, PDFs or rate limits | DocC [MultimodalContent](Sources/LLM/Documentation.docc/MultimodalContent.md), [ImageHandling](Sources/LLM/Documentation.docc/ImageHandling.md) and [RateLimiting](Sources/LLM/Documentation.docc/RateLimiting.md) |
+| Before relying on what a provider accepts or returns | The recorded replies in `Tests/LLMTests/Fixtures/recorded/`; `scripts/probe-providers.py` asks again |
 
-## Understand the "why"
-Before you answer a question or respond to a request, you must understand **why** the user has made this request. Beware of the "XY Problem." If the user's motivation or goal is not 100% clear, first ask clarifying questions until you fully understand what they're trying to achieve.
+## Build and test
 
-## Diverge, then converge
-Once you understand the prompt, rather than jumping to a solution, you will use divergent thinking. Brainstorm other options. Weigh these options against the user's preferences and overall objectives. Then, converge on a recommendation, and ask for confirmation from the user. Only then can you fully converge and begin executing on a direction.
-
-## Analysis
-It will sometimes be valuable to create a script or tool in order to aid your analysis. Before you do, check the `scripts` directory to make sure it doesn't already exist. If it doesn't, rather than creating a disposable or inline script, add it to the `scripts` directory, so the user can re-run the tool in the future.
-
-## Pre-completion Critique
-Before you declare a task done, or a question answered, pause and critique your own work. Return to the context of the original user request—have you truly addressed their need? If you're producing code, do all linting and unit tests pass? If you're synthesizing or analyzing information, what are the gaps or weaknesses in your answer? What would a relevant and intelligent expert say about your work? If you identify serious flaws, keep working until you resolve them.
-
-## Tidiness
-Don't create temporary files in the root of the directory and leave them there. If you truly need a transient file, that's fine, but delete it when you're done. But if the artifact is something valuable (such as an agent's report, or a script), please save it in the correct directory.
-
-## Git workflow
-At moments when significant work has been completed and accepted by the user, offer to commit the changes for them. You may need to pull changes and resolve conflicts, which you should do for the user using git rebase whenever possible. If there is a real conflict, ask the user how they want to resolve it, explaining the situation clearly. Always commit all uncommitted files together, as your changes may depend on prior changes, and we don't want to commit the code in a half-working state.
-
-## Development workflow
-
-- All Git commit messages should complete the sentence "This commit…", e.g. "Adds an email verification flow". You can then go on to detail the change with bullets or headers in the body of the commit.
-- IMPORTANT: In this project we ALWAYS follow strict "red/green" TDD; write tests for all example cases we need to handle and any new methods we're implementing, verify that they fail, and *then* proceed to implement your code changes. If you must alter a previous test to get it to pass, explain exactly WHY to the user and get their consent.
-- Before fixing a bug, try to create a regression test to catch it in the future.
-- DO NOT begin a new chat by doing an extensive exploration of the entire codebase. That is wasteful, as this is a large codebase. Instead, read the README and use an Explore agent to read the DocC documentation if you want to get the lay of the land. Of course, once you have a specific need, you can explore as much of the code as you require.
-
-## Development Stage
-
-- We are in MAINTAIN mode. This library is post-launch, with existing users who depend on the stability of the API. When refactoring or implementing new features, we ALWAYS need to consider the downstream impact on consumers of the library. When we need to enhance or extend the API, we aim to do it in a way that doesn't affect the call site of existing users.
-- When our existing methods or API should be deprecated in favor of new ones, mark the old ones clearly using the pattern `@available(*, deprecated, message: "Use otherMethod(:) instead")`
-
-## Swift-specific
-
-When writing Swift, adhere to these guidelines:
-
-- Organize Source and Test files in folders rather than placing all source in `Sources`. However, try not to nest folders more than one level deep.
-- Try to always make new types conform to `Friendly` (it's defined as `typealias Friendly = Codable & Hashable & Equatable & Sendable`), even if you have no current plans to serialize or compare them.
-- In general, prefer a `struct` over a `final class`, especially for data. When modeling durable objects that need to be referenced by many callers, `final class` may be better-suited. Use an `actor` when we need to control access to shared mutable state or a shared access point such as a database connection or message queue.
-- Strongly prefer modern async / await APIs
-- Ensure your work supports Swift 6's strict concurrency requirements. Resolve compiler warnings as you encounter them. Do not use workarounds like `nonisolated(unsafe)` without permission.
-- Try to keep your code as cross-platform as possible; if you must use macOS or iOS-specific APIs, surround them with @available checks, and provide coverage for at least macOS and iOS. Whenever possible, stay within Foundation, so your code will compile on Linux/FreeBSD as well as Apple platforms.
-- When using regex, always use the modern Swift Regex API over the old methods
-- When initializing new objects, don't use the `.init()` shorthand; it makes the Swift type checker work harder.
-- When initializing a variable with the result of an expression which uses generics, is chained, complex, or where the function signature could vary based on input (e.g. duplicate methods with the same name but different input & output types), give the type checker a hint by declaring the type of the return: `let output: String = {complex}`
-- When creating a new combined library/executable, if the entire package is FooBar, name the library target & files FooBarCore, and the CLI target & files FooBarCommand.
-- Nest subtype declarations within the type declaration when they're small (enums and small structs), rather than polluting the global namespace with new types.
-- When creating a new group of tests (new struct), place them in a new Swift file in the correct folder, rather than adding them to an existing file.
-- In general, stick to "one type per file;" don't define many types in a single source file. If you find yourself with a very long source file (over 200-300 lines), it's time to think about how to pull related methods into a separate file or extension.
-- When extending a type, place the extension in its own file, named `BaseType+ExtensionName.swift`—for example, if you need a custom Codable implementation for `Timeline`, it would be `Timeline+Codable.swift`. This applies to extending third-party types as well.
-- Prior to commiting changes, you must run the linter (`swiftformat . --lint`) and re-run to format if necessary (`swiftformat .`), or fix any issues manually if necessary. You must also run the full test suite (`swift test --quiet`). Linting and testing are both pre-commit hooks, so this will allow you to catch problems before attempting a commit.
+- **Tests:** `swift test --quiet`. **Lint:** `swiftformat . --lint`, then `swiftformat .`.
+- **Linux:** `scripts/test-linux.sh`, before a push and after touching streaming, networking or platform checks. It uses Apple's `container`.
+- **Operator:** `scripts/check-operator.sh` builds and tests it against this working tree. Run it before a push and after touching the original API.
+- **Docs:** `swift package generate-documentation --target LLM`.
+- **Live tests** call real providers and cost money, so they are off by default. Keep them small. Export the keys from `.env` (git-ignored, never printed), then run `LLM_LIVE_TESTS=1 LLM_LOCAL_PORT=8080 swift test --filter Live`.
 
 ## Local rulings
 
-- Review baseline: 2026-12-20T00:00:00Z
-- Commit at will on a working branch, without asking. Ask before pushing: Operator tracks `main`.
-- No Docker. Check Linux with `scripts/test-linux.sh`, which uses Apple's `container`.
+**Existing callers keep compiling and working.** This narrows the pilot stage below: sweeping changes are fine inside the library, but not at a public call site or in stored `Codable` data. Add beside the old API instead of changing it, and don't add a case to `StreamEvent` or `Role`, which Operator switches over. Replace a public API by marking it `@available(*, deprecated, message: "Use other(_:) instead")`, once Operator has moved off it.
+
+**The new API never adjusts a request in silence.** It sends what the caller set, or fails and says why. Model facts in the library only choose defaults; they never refuse a request.
+
+**Commit at will; ask before pushing** (Ben, 2026-12-20).
+
+**No Docker** (Ben, 2026-12-20).
 
 <!-- agents:begin core@2a7a02 -->
 ## Working rules
@@ -165,7 +131,29 @@ Defaults, not laws. When we break one, we do it consciously and say so in the re
 - **The head of `AGENTS.md` says where the documentation lives, in its *What to read, when* table; keep the table current with formal documentation, but exclude project/ docs such as plans and research.** AGENTS.md is read by every agent, even subagents, so keep it focused and intentional.
 <!-- agents:end docs -->
 
-<!-- agents:begin index@de31f5 -->
+<!-- agents:begin stage-pilot@bcbfaf -->
+## Stage: PILOT
+
+Real users are testing it and expect functionality to change without notice, so sweeping changes are still fair game — but the data is real now, and some of it is business data where an error is a monetary liability. Be careful with what already exists: schema changes and backfills are non-destructive by design; rehearse every migration against a copy of real data before running it for real; nothing deletes or rewrites user data without a stated, reviewed plan; flag anything that could interrupt users mid-session.
+<!-- agents:end stage-pilot -->
+
+<!-- agents:begin swift@4e03f7 -->
+## Swift
+
+- Keep DocC coverage at 100% for any code you add or change.
+- Before committing: `swiftformat . --lint` (then `swiftformat .` if needed) and the full suite (`swift test --quiet`, or the project's `xcodebuild` invocation named in the head). The pre-commit hook `agents hooks install` writes runs both, the suite only for a package; an app adds its `xcodebuild` line below the hook's generated region. If the repo has no hook, run them yourself.
+- Swift 6 strict concurrency; resolve warnings as you go. No `nonisolated(unsafe)` without permission. Prefer async/await.
+- Prefer `struct` for data; `final class` for durable shared-reference objects; `actor` for shared mutable state or a single access point (DB connection, queue).
+- New types conform to `Friendly` (`Codable & Hashable & Equatable & Sendable`) even without current plans to serialize or compare.
+- **Library packages are cross-platform by default**: stay in Foundation so they build on Linux; wrap Apple-only APIs in `@available` and cover at least macOS and iOS. App targets state their platforms in the head.
+- Modern Swift Regex, not the legacy APIs.
+- Help the type checker: annotate the type when an initializer's expression is generic, chained, or overloaded (`let output: String = …`), and spell out `Type(...)` rather than `.init(...)` where the type would otherwise be inferred — but where swiftformat's `redundantType` rule disagrees, the formatter's output is the rule.
+- **One type per file.** Nest small enums/structs inside their owner. Extensions go in `BaseType+Purpose.swift` (third-party types too). A file over ~200–300 lines wants splitting (tighter than the general guidance, on purpose).
+- Sources and Tests organized in folders, at most one level deep. New test suites (new struct) get their own file.
+- **A new combined library + CLI package** `FooBar` = library target `FooBarCore` + CLI target `FooBarCommand`.
+<!-- agents:end swift -->
+
+<!-- agents:begin index@9d0463 -->
 ## Situational instructions
 
 These files carry instructions for specific situations. When one applies, read the file before acting and follow it.
@@ -179,4 +167,5 @@ These files carry instructions for specific situations. When one applies, read t
 | The first time a tool call is refused or denied, and before briefing a subagent | `project/agents/harness.md` |
 | Before handoff, when a job container closes, and before building on unreviewed code | `project/agents/review.md` |
 | When running as a subagent, before your first tool call | `project/agents/subagent.md` |
+| Before building or extending a command-line tool | `project/agents/cli-design.md` |
 <!-- agents:end index -->
