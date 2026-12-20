@@ -15,7 +15,7 @@
         private static let conversation = LLM.Conversation(systemPrompt: "S").addingUserMessage("What is 17*23?")
 
         private func stream(from server: StubServer) async -> AsyncThrowingStream<LLM.StreamEvent, Error> {
-            await LLM(provider: .other(server.url, apiKey: nil)).streamChat(conversation: Self.conversation)
+            await LLM(provider: .other(server.url, apiKey: nil)).original.streamChat(conversation: Self.conversation)
         }
 
         private func chunk(_ delta: String) -> String {
@@ -98,7 +98,7 @@
             ])
             let llm = LLM(provider: .anthropic(apiKey: "test", baseURL: server.url))
             do {
-                _ = try await record(llm.streamChat(conversation: Self.conversation))
+                _ = try await record(llm.original.streamChat(conversation: Self.conversation))
                 Issue.record("Expected the stream to throw")
             } catch let LLM.OpenAICompatibleAPI.OpenAIError.providerError(code, message) {
                 #expect(code == "overloaded_error")

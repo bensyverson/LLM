@@ -43,7 +43,7 @@ struct ModelMaxOutputTests {
         conversation.configuration.maxTokens = nil
 
         let provider = LLM.Provider.anthropic(apiKey: "test")
-        let request = conversation.request(for: provider)
+        let request = conversation.original.request(for: provider)
         // flagship Anthropic = claude46Opus → 128,000
         #expect(request.max_tokens == 128_000)
     }
@@ -61,7 +61,7 @@ struct ModelMaxOutputTests {
         conversation.configuration.maxTokens = 2048
 
         let provider = LLM.Provider.anthropic(apiKey: "test")
-        let request = conversation.request(for: provider)
+        let request = conversation.original.request(for: provider)
         #expect(request.max_tokens == 2048)
     }
 
@@ -78,7 +78,7 @@ struct ModelMaxOutputTests {
         conversation.configuration.maxTokens = nil
 
         let provider = LLM.Provider.openAI(apiKey: "test")
-        let request = conversation.request(for: provider)
+        let request = conversation.original.request(for: provider)
         // GPT-5 with reasoning and no maxTokens: don't set a limit
         #expect(request.max_completion_tokens == nil)
     }

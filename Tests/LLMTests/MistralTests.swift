@@ -68,19 +68,19 @@ import Testing
 
 @Test func `provider model mistral fast`() {
     let provider = LLM.Provider.mistral(apiKey: "test")
-    let model = provider.model(type: .fast, inference: .direct)
+    let model = provider.original.model(type: .fast, inference: .direct)
     #expect(model.rawValue == "mistral-small-2603")
 }
 
 @Test func `provider model mistral standard`() {
     let provider = LLM.Provider.mistral(apiKey: "test")
-    let model = provider.model(type: .standard, inference: .direct)
+    let model = provider.original.model(type: .standard, inference: .direct)
     #expect(model.rawValue == "mistral-medium-2604")
 }
 
 @Test func `provider model mistral flagship`() {
     let provider = LLM.Provider.mistral(apiKey: "test")
-    let model = provider.model(type: .flagship, inference: .direct)
+    let model = provider.original.model(type: .flagship, inference: .direct)
     #expect(model.rawValue == "mistral-large-4")
 }
 

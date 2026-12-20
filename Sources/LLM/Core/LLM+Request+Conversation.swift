@@ -27,7 +27,7 @@ public extension LLM.Request {
     ///   - provider: The provider you'll send the request to.
     init(conversation: LLM.Conversation, provider: LLM.Provider) {
         let configuration = conversation.configuration
-        let chat = conversation.request(for: provider)
+        let chat = conversation.chatCompletion(for: provider)
         // The original API passes a penalty on to newer models too, but they refuse it.
         let needsChatCompletions = provider.isOpenAI && chat.model.isLegacySamplingGPT
             && (chat.stop?.isEmpty == false || chat.frequency_penalty != nil)

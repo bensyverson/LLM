@@ -73,10 +73,16 @@ public extension LLM {
 
 public extension LLM.ChatConfiguration {
     /// Builds a ``LLM/LLM/OpenAICompatibleAPI/ChatCompletion`` request configured for the given provider.
+    @available(*, deprecated, message: "Use LLM.body(for:provider:) with a Request instead.")
     func request(for provider: LLM.Provider) -> LLM.OpenAICompatibleAPI.ChatCompletion {
+        chatCompletion(for: provider)
+    }
+
+    /// Builds the body, for callers inside the library, where a deprecation warning would be noise.
+    internal func chatCompletion(for provider: LLM.Provider) -> LLM.OpenAICompatibleAPI.ChatCompletion {
         let isAnthropic = provider.isAnthropic
         let isOpenAI = provider.isOpenAI
-        let model = model ?? provider.model(type: modelType, inference: inference)
+        let model = model ?? provider.tierModel(modelType)
         let usesGPT5Reasoning = model.usesGPT5ReasoningDefaults(from: provider)
         // Modern OpenAI and Claude models reject sampling parameters, as does reasoning on older ones
         let skipTemp = model.rejectsSampling(from: provider) || inference == .reasoning

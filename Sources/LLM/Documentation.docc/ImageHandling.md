@@ -1,11 +1,13 @@
 # Image Handling
 
-Automatic resizing, non-vision fallback, and the image description workflow.
+What the original API does to images before it sends them.
 
 ## Overview
 
-LLM automatically handles image preprocessing before sending to providers, including
-resizing oversized images and gracefully degrading when a model doesn't support vision.
+The original API resizes oversized images, and replaces them with text when a model doesn't support vision.
+
+> Important: This applies only to the original API, which is deprecated. ``LLM/LLM/send(_:)`` and
+> ``LLM/LLM/stream(_:)`` send images as they are. See <doc:MultimodalContent>.
 
 ### Automatic resizing
 

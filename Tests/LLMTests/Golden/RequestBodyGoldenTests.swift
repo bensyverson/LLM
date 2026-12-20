@@ -88,7 +88,7 @@ struct RequestBodyGoldenTests {
                                 configuration: configuration(tier, inference, tools: tools, tuned: tuned),
                             )
                             let key = "\(name).\(tier).\(inference).\(tools ? "tools" : "plain").\(tuned ? "tuned" : "defaults")"
-                            bodies[key] = try json(conversation.request(for: provider))
+                            bodies[key] = try json(conversation.original.request(for: provider))
                         }
                     }
                 }
@@ -117,7 +117,7 @@ struct RequestBodyGoldenTests {
                             stopTokens: tuned ? ["END"] : nil,
                         )
                         let key = "\(name).\(tier).\(inference).\(tuned ? "tuned" : "defaults")"
-                        bodies[key] = try json(config.request(for: provider))
+                        bodies[key] = try json(config.original.request(for: provider))
                     }
                 }
             }
@@ -142,7 +142,7 @@ struct RequestBodyGoldenTests {
                         messages: [API.ChatMessage(content: "Hello", role: .user)],
                         configuration: configuration(.fast, inference, model: model, tools: false, tuned: true),
                     )
-                    bodies["\(model.rawValue).\(inference)"] = try json(conversation.request(for: provider))
+                    bodies["\(model.rawValue).\(inference)"] = try json(conversation.original.request(for: provider))
                 }
             }
         }

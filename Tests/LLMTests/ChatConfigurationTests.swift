@@ -62,7 +62,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // OpenAI: system in messages array, not in system field
     #expect(request.system == nil)
@@ -83,7 +83,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.max_tokens == nil)
     #expect(request.max_completion_tokens == 500)
@@ -100,7 +100,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.stop == nil)
     #expect(request.stop_sequences == nil)
@@ -115,7 +115,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // GPT-5.2 with reasoning should auto-set reasoning_effort to .high
     #expect(request.reasoning_effort == .high)
@@ -131,7 +131,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // Should use explicitly set value
     #expect(request.reasoning_effort == .medium)
@@ -148,7 +148,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.temperature == nil)
     #expect(request.top_p == nil)
@@ -166,7 +166,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.temperature == nil)
     #expect(request.top_p == nil)
@@ -182,7 +182,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.frequency_penalty == 0.3)
 }
@@ -196,7 +196,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // OpenAI doesn't use thinking parameter
     #expect(request.thinking == nil)
@@ -212,8 +212,8 @@ import Testing
 
     let provider = LLM.Provider.openAI(apiKey: "test")
 
-    #expect(fastConfig.request(for: provider).model == .gpt54Nano)
-    #expect(flagshipConfig.request(for: provider).model == .gpt55)
+    #expect(fastConfig.original.request(for: provider).model == .gpt54Nano)
+    #expect(flagshipConfig.original.request(for: provider).model == .gpt55)
 }
 
 // MARK: - ChatConfiguration.request(for:) - Anthropic Tests
@@ -227,7 +227,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // Anthropic with caching (default): system = nil, systemBlocks with cache_control on blocks
     #expect(request.system == nil)
@@ -249,7 +249,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.max_tokens == 500)
     #expect(request.max_completion_tokens == nil)
@@ -265,7 +265,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.stop == nil)
     #expect(request.stop_sequences == ["END"])
@@ -281,7 +281,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.frequency_penalty == nil)
 }
@@ -296,7 +296,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.thinking != nil)
     #expect(request.thinking?.type == .enabled)
@@ -313,7 +313,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.thinking?.budget_tokens == 1024)
 }
@@ -328,7 +328,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // Anthropic doesn't use reasoning_effort
     #expect(request.reasoning_effort == nil)
@@ -340,7 +340,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.model == .claude45Haiku)
 }
@@ -351,7 +351,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.model == .claude45Haiku)
 }
@@ -362,7 +362,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.model == .claude47Opus)
 }
@@ -382,8 +382,8 @@ import Testing
     let openAIProvider = LLM.Provider.openAI(apiKey: "test")
     let anthropicProvider = LLM.Provider.anthropic(apiKey: "test")
 
-    let openAIRequest = config.request(for: openAIProvider)
-    let anthropicRequest = config.request(for: anthropicProvider)
+    let openAIRequest = config.original.request(for: openAIProvider)
+    let anthropicRequest = config.original.request(for: anthropicProvider)
 
     // OpenAI: reasoning + output share max_completion_tokens = 1000 + 500 = 1500
     #expect(openAIRequest.max_completion_tokens == 1500)
@@ -403,8 +403,8 @@ import Testing
     let openAIProvider = LLM.Provider.openAI(apiKey: "test")
     let anthropicProvider = LLM.Provider.anthropic(apiKey: "test")
 
-    let openAIRequest = config.request(for: openAIProvider)
-    let anthropicRequest = config.request(for: anthropicProvider)
+    let openAIRequest = config.original.request(for: openAIProvider)
+    let anthropicRequest = config.original.request(for: anthropicProvider)
 
     // GPT-5 with reasoning and no maxTokens: don't set a limit (returns nil)
     #expect(openAIRequest.max_completion_tokens == nil)
@@ -451,7 +451,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // Without caching, should use string system prompt
     #expect(request.system == "You are helpful")
@@ -468,7 +468,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // With caching, should use systemBlocks with per-block cache_control
     #expect(request.system == nil)
@@ -488,7 +488,7 @@ import Testing
     )
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     #expect(request.systemBlocks?[0].cache_control?.ttl == .oneHour)
 }
@@ -503,7 +503,7 @@ import Testing
     )
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = config.request(for: provider)
+    let request = config.original.request(for: provider)
 
     // OpenAI doesn't use system field or systemBlocks - caching is automatic
     #expect(request.system == nil)

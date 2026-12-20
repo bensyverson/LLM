@@ -6,6 +6,10 @@ Replace model tiers, conversations and stream events with requests that name an 
 
 The original API still works, and you can move one call at a time. Both use the same ``LLM/LLM`` instance.
 
+The compiler warns where you send something with the original API, build a body with `request(for:)`, or pick a model by
+tier. The types themselves, such as ``LLM/LLM/Conversation``, don't give warnings, so you can still decode what you have
+stored and convert it.
+
 Moving gets you:
 
 - Any model, by name, with nothing you set dropped or adjusted behind your back.
@@ -149,6 +153,30 @@ A model that declines to answer no longer throws. Check for ``LLM/LLM/StopReason
 - **OpenAI requests use the Responses API**, which has no stop sequences. A stored GPT-4 conversation that
   uses them is converted to a request that stays on Chat Completions.
 - **Batches** take their bodies from ``LLM/LLM/body(for:provider:)``, in place of `request(for:)`.
+
+### Until you move
+
+The original API adjusts some requests on the way out:
+
+- Parameters that newer models reject, such as `temperature`, are left out.
+- With `.reasoning`, GPT-5 and later OpenAI models use high effort and no output limit unless you set
+  `reasoningEffort` or `maxTokens`.
+- PDFs reach Anthropic only. Elsewhere, a text placeholder replaces them, and images in tool results.
+- Images are resized, or described in text. See <doc:ImageHandling>.
+
+OpenAI requests that carry tools and name GPT-5 or later go to the Responses API, because those models refuse tools on
+Chat Completions when they reason. You get the same ``LLM/LLM/ConversationResponse``, with these differences:
+
+- `frequencyPenalty` isn't sent.
+- The names on messages aren't sent either, and a warning on the reply says so.
+- A `maxTokens` below 16 becomes 16, the least that API accepts.
+- PDFs reach the model instead of a placeholder.
+- A stream that breaks off early throws.
+
+Elsewhere, a stream that ends without saying that the reply is finished completes with a note in
+``LLM/LLM/ConversationResponse/warnings``, and so does one with a part the library doesn't recognize. An error that the
+provider reports partway through is thrown as
+``LLM/LLM/OpenAICompatibleAPI/OpenAIError/providerError(code:message:)``.
 
 ## Topics
 

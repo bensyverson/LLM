@@ -115,13 +115,6 @@ private func docSnippets(
     }
 
     // MigratingFromTiers.md
-    let config = LLM.ChatConfiguration(
-        systemPrompt: "Be brief.", user: "Capital of France?", modelType: .flagship, inference: .reasoning,
-    )
-    let answer: String = try await llm.chat(configuration: config)
-    _ = answer
-    var result = try await llm.startConversation(systemPrompt: "Be brief.", userMessage: "Name a river.")
-    result = try await llm.continueConversation(result.conversation, userMessage: "Where does it end?")
     var migrated = LLM.Request(model: "claude-opus-5-5", system: "Be brief.", user: "Name a river.")
     let firstReply = try await llm.send(migrated)
     migrated.messages += [firstReply.message, .user("Where does it end?")]
@@ -166,6 +159,43 @@ private func docSnippets(
             print(delta, terminator: "")
         }
     }
+
+    // GettingStarted.md, MultimodalContent.md, ToolsGuide.md
+    _ = try await llm.send(.init(model: "claude-opus-5-5", messages: [
+        .user([
+            .text("What's in this image?"),
+            .image(data: png, mediaType: "image/jpeg"),
+        ]),
+    ]))
+    request.toolChoice = LLM.OpenAICompatibleAPI.ToolChoice.none
+    request.toolChoice = .tool(name: "get_weather")
+    _ = LLM.ToolResult(id: "1", content: [.text("Here is the screenshot"), .image(data: png, mediaType: "image/png")])
+    let patient = LLM(provider: .lmStudio, timeout: 600)
+    _ = patient
+}
+
+/// Every deprecated method, called the way existing programs call it. They must keep compiling unchanged.
+@available(*, deprecated, message: "Calls the original API.")
+private func originalCallSites(llm: LLM, parts: [LLM.OpenAICompatibleAPI.ContentPart]) async throws {
+    let config = LLM.ChatConfiguration(
+        systemPrompt: "Be brief.", user: "Capital of France?", modelType: .flagship, inference: .reasoning,
+    )
+    let answer: String = try await llm.chat(configuration: config)
+    let raw: LLM.OpenAICompatibleAPI.ChatCompletionResponse = try await llm.chat(configuration: config)
+    _ = (answer, raw, config.request(for: .openAI(apiKey: "k")))
+    var result = try await llm.startConversation(systemPrompt: "Be brief.", userMessage: "Name a river.")
+    result = try await llm.continueConversation(result.conversation, userMessage: "Where does it end?")
+    result = try await llm.startConversation(systemPrompt: "Be brief.", userMessage: parts)
+    result = try await llm.continueConversation(result.conversation, userMessage: parts)
+    var configuration = LLM.ConversationConfiguration(inference: .reasoning)
+    configuration.model = "claude-opus-5-5"
+    result = try await llm.startConversation(
+        systemPrompt: "Be brief.", userMessage: "Name a river.", configuration: configuration,
+    )
+    result = try await llm.chat(conversation: result.conversation)
+    _ = result.conversation.request(for: .openAI(apiKey: "k"))
+    _ = LLM.Provider.openAI(apiKey: "k").model(type: .fast, inference: .direct)
+
     for try await event in await llm.streamChat(conversation: result.conversation) {
         switch event {
         case let .textDelta(text): print(text, terminator: "")
@@ -173,8 +203,8 @@ private func docSnippets(
         default: break
         }
     }
-    let patient = LLM(provider: .lmStudio, timeout: 600)
-    _ = patient
-    var configuration = LLM.ConversationConfiguration(inference: .reasoning)
-    configuration.model = "claude-opus-5-5"
+    _ = await llm.streamConversation(systemPrompt: "Be brief.", userMessage: "Tell me a story.")
+    _ = await llm.streamConversation(systemPrompt: "Be brief.", userMessage: parts)
+    _ = await llm.streamContinueConversation(result.conversation, userMessage: "Make it longer.")
+    _ = await llm.streamContinueConversation(result.conversation, userMessage: parts)
 }

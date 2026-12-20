@@ -114,7 +114,7 @@
             let llm = LLM(provider: .other(server.url, apiKey: nil))
             var text = ""
             var completed: LLM.ConversationResponse?
-            for try await event in await llm.streamConversation(systemPrompt: "", userMessage: "Hi") {
+            for try await event in await llm.original.streamConversation(systemPrompt: "", userMessage: "Hi") {
                 if case let .textDelta(delta) = event {
                     text += delta
                 } else if case let .completed(response) = event {

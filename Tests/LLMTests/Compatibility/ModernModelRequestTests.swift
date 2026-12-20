@@ -27,7 +27,7 @@ struct ModernModelRequestTests {
             systemPrompt: "S", user: "U", modelType: .fast, inference: inference,
             model: name, temperature: 0.5, topP: 0.9, stopTokens: ["END"],
         )
-        return [conversation.request(for: provider), oneShot.request(for: provider)]
+        return [conversation.original.request(for: provider), oneShot.original.request(for: provider)]
     }
 
     @Test(arguments: ["gpt-6.2-sol", "gpt-6-luna", "gpt-5.5", "o3", "gpt-9"])

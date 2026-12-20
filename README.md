@@ -30,42 +30,15 @@ for try await event in llm.stream(.init(model: "gpt-6.2-sol", user: "Tell me a s
 
 See [Sending Requests](Sources/LLM/Documentation.docc/SendingRequests.md) for tools, images and conversations.
 
-The original API picks a model by tier, and still works:
-
-```swift
-// One-shot chat
-let config = LLM.ChatConfiguration(
-    systemPrompt: "You are a helpful assistant.",
-    user: "What is the capital of France?",
-    modelType: .fast,
-    inference: .direct
-)
-let answer: String = try await llm.chat(configuration: config)
-
-// Multi-turn conversation
-var result = try await llm.startConversation(
-    systemPrompt: "You are a helpful assistant.",
-    userMessage: "Hello!"
-)
-result = try await llm.continueConversation(result.conversation, userMessage: "Tell me more.")
-
-// Streaming
-for try await event in await llm.streamChat(conversation: result.conversation) {
-    switch event {
-    case .textDelta(let text): print(text, terminator: "")
-    case .completed(let response): print("\nDone: \(response.text ?? "")")
-    default: break
-    }
-}
-```
+The original API, which picks a model by tier, still works but is deprecated. See [Moving to the New API](Sources/LLM/Documentation.docc/MigratingFromTiers.md).
 
 ## Features
 
 - **Adaptive rate limiting** — reads limits from response headers and adjusts automatically
 - **Streaming** — incremental text, thinking, and tool call deltas via `AsyncThrowingStream`
 - **Tool calling** — unified interface across OpenAI and Anthropic formats
-- **Conversation management** — immutable conversation history with easy branching
-- **Extended thinking** — supports Anthropic's extended thinking and OpenAI's reasoning
+- **Conversations** — a history you keep, which you can store, branch, or continue with another provider
+- **Reasoning** — one effort setting for every provider, and reasoning that carries over between turns
 
 ## Installation
 

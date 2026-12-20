@@ -33,7 +33,7 @@ struct ModernReasoningDefaultsTests {
             systemPrompt: "S", user: "U", modelType: .fast, inference: inference,
             model: name, maxTokens: maxTokens, reasoningEffort: effort,
         )
-        return [conversation.request(for: provider), oneShot.request(for: provider)]
+        return [conversation.original.request(for: provider), oneShot.original.request(for: provider)]
     }
 
     @Test(arguments: ["gpt-5.5", "gpt-6-luna", "gpt-6.2-sol", "gpt-9", "gpt-10-x", "ft:gpt-6-luna:acme::abc"])

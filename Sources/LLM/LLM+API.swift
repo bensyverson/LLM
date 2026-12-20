@@ -38,12 +38,13 @@ public extension LLM {
     ///
     /// - Parameter configuration: The chat configuration including model, prompts, and parameters.
     /// - Returns: The raw ``OpenAICompatibleAPI/ChatCompletionResponse``.
+    @available(*, deprecated, message: "Use send(_:) with an exact model instead. See Moving to the New API in the documentation.")
     func chat(configuration: ChatConfiguration) async throws -> OpenAICompatibleAPI.ChatCompletionResponse {
         let api = providerApi
         let tokenCount = Int(Double((configuration.systemPrompt + configuration.user).count) / 2.0)
         try await chatRateLimiter.acquire(tokens: tokenCount)
 
-        let request = configuration.request(for: provider)
+        let request = configuration.chatCompletion(for: provider)
         let jsonData = try requestEncoder.encode(request)
         let (response, httpResponse) = try await api.chatCompletion(with: jsonData, timeout: timeout)
 
@@ -63,6 +64,7 @@ public extension LLM {
     /// - Parameter configuration: The chat configuration including model, prompts, and parameters.
     /// - Returns: The text content from the response.
     /// - Throws: ``LLMError/parseResponse(_:)`` if no text content is found.
+    @available(*, deprecated, message: "Use send(_:) with an exact model instead. See Moving to the New API in the documentation.")
     func chat(configuration: ChatConfiguration) async throws -> String {
         let response: OpenAICompatibleAPI.ChatCompletionResponse = try await chat(configuration: configuration)
 
@@ -83,6 +85,7 @@ public extension LLM {
     /// - Parameter conversation: The conversation to continue, including system prompt and message history.
     /// - Returns: A ``ConversationResponse`` containing the model's reply and updated conversation.
     /// - Throws: ``LLMError/parseResponse(_:)`` if the response contains neither text nor tool calls.
+    @available(*, deprecated, message: "Use send(_:) with an exact model instead. See Moving to the New API in the documentation.")
     func chat(conversation: Conversation) async throws -> ConversationResponse {
         let api = providerApi
         let messageTextLength = conversation.messages.reduce(0) { total, msg in
@@ -92,7 +95,7 @@ public extension LLM {
         try await chatRateLimiter.acquire(tokens: tokenCount)
 
         // Pre-process: non-vision fallback and image resizing
-        let model = conversation.configuration.model ?? provider.model(type: conversation.configuration.modelType, inference: conversation.configuration.inference)
+        let model = conversation.configuration.model ?? provider.tierModel(conversation.configuration.modelType)
         let hasMedia = conversation.messages.contains { $0.hasMedia }
         var warnings: [String] = []
         var effectiveConversation = conversation
@@ -104,7 +107,7 @@ public extension LLM {
             effectiveConversation = try await resizingImages(in: effectiveConversation, maxLongEdge: maxEdge, using: resizer)
         }
 
-        let request = effectiveConversation.request(for: provider)
+        let request = effectiveConversation.chatCompletion(for: provider)
         let response: OpenAICompatibleAPI.ChatCompletionResponse
         if request.needsResponses(from: provider) {
             let rerouted = try await chatThroughResponses(request, inference: conversation.configuration.inference)
@@ -210,6 +213,7 @@ public extension LLM {
     ///   - userMessage: The initial user message.
     ///   - configuration: Optional conversation configuration (model, temperature, tools, etc.).
     /// - Returns: A ``ConversationResponse`` with the model's reply and the conversation history.
+    @available(*, deprecated, message: "Use send(_:) with an exact model instead. See Moving to the New API in the documentation.")
     func startConversation(
         systemPrompt: String,
         userMessage: String,
@@ -229,6 +233,7 @@ public extension LLM {
     ///   - conversation: The conversation to continue.
     ///   - userMessage: The new user message to append.
     /// - Returns: A ``ConversationResponse`` with the model's reply and updated conversation.
+    @available(*, deprecated, message: "Use send(_:) with an exact model instead. See Moving to the New API in the documentation.")
     func continueConversation(
         _ conversation: Conversation,
         userMessage: String,
@@ -244,6 +249,7 @@ public extension LLM {
     ///   - userMessage: The initial user message as content parts.
     ///   - configuration: Optional conversation configuration.
     /// - Returns: A ``ConversationResponse`` with the model's reply and the conversation history.
+    @available(*, deprecated, message: "Use send(_:) with an exact model instead. See Moving to the New API in the documentation.")
     func startConversation(
         systemPrompt: String,
         userMessage: [OpenAICompatibleAPI.ContentPart],
@@ -263,6 +269,7 @@ public extension LLM {
     ///   - conversation: The conversation to continue.
     ///   - userMessage: The new user message as content parts.
     /// - Returns: A ``ConversationResponse`` with the model's reply and updated conversation.
+    @available(*, deprecated, message: "Use send(_:) with an exact model instead. See Moving to the New API in the documentation.")
     func continueConversation(
         _ conversation: Conversation,
         userMessage: [OpenAICompatibleAPI.ContentPart],

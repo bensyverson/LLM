@@ -17,7 +17,7 @@
 
         private func reply(to body: String) async throws -> LLM.ConversationResponse {
             let server = StubServer(body: body)
-            return try await LLM(provider: .other(server.url, apiKey: nil)).chat(conversation: Self.conversation)
+            return try await LLM(provider: .other(server.url, apiKey: nil)).original.chat(conversation: Self.conversation)
         }
 
         @Test func `recorded Mistral reply separates thinking from text`() async throws {
@@ -37,11 +37,11 @@
             let server = StubServer(body: body)
             let llm = LLM(provider: .anthropic(apiKey: "test", baseURL: server.url))
 
-            let response = try await llm.chat(conversation: Self.conversation)
+            let response = try await llm.original.chat(conversation: Self.conversation)
             #expect(response.text == "One. Two.")
             #expect(response.rawResponse.content?.map(\.type) == [.text, .unknown, .unknown, .text])
 
-            let text: String = try await llm.chat(configuration: Self.oneShot)
+            let text: String = try await llm.original.chat(configuration: Self.oneShot)
             #expect(text == "One. Two.")
         }
 
@@ -68,16 +68,16 @@
             let server = StubServer(body: #"{"detail":"nope"}"#)
             let llm = LLM(provider: .other(server.url, apiKey: nil))
             await #expect(throws: (any Error).self) {
-                let _: LLM.OpenAICompatibleAPI.ChatCompletionResponse = try await llm.chat(configuration: Self.oneShot)
+                let _: LLM.OpenAICompatibleAPI.ChatCompletionResponse = try await llm.original.chat(configuration: Self.oneShot)
             }
         }
 
         @Test func `the timeout reaches every kind of request`() async {
             let server = StubServer(body: "{}")
             let llm = LLM(provider: .other(server.url, apiKey: nil), timeout: 7)
-            _ = try? await llm.chat(conversation: Self.conversation)
+            _ = try? await llm.original.chat(conversation: Self.conversation)
             _ = try? await llm.embedding(input: "x")
-            _ = try? await record(llm.streamChat(conversation: Self.conversation))
+            _ = try? await record(llm.original.streamChat(conversation: Self.conversation))
             #expect(server.requests.map(\.timeoutInterval) == [7, 7, 7])
         }
     }

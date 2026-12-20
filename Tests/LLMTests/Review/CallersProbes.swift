@@ -37,11 +37,11 @@ struct CallersProbes {
     func `every spelling of Claude 4 keeps sampling and a thinking budget`(model: String) throws {
         let gateway = try LLM.Provider.other(#require(URL(string: "https://gateway.test/")), apiKey: "k")
         let name = API.ModelName(rawValue: model)
-        let sampled = conversation(.init(model: name, temperature: 0.2, topP: 0.9)).request(for: gateway)
+        let sampled = conversation(.init(model: name, temperature: 0.2, topP: 0.9)).original.request(for: gateway)
         #expect(sampled.temperature == 0.2)
         #expect(sampled.top_p == 0.9)
 
-        let reasoning = conversation(.init(inference: .reasoning, model: name)).request(for: .anthropic(apiKey: "k"))
+        let reasoning = conversation(.init(inference: .reasoning, model: name)).original.request(for: .anthropic(apiKey: "k"))
         #expect(reasoning.thinking?.type == .enabled)
         #expect(reasoning.thinking?.budget_tokens == 1024)
         #expect(reasoning.output_config == nil)
@@ -57,13 +57,13 @@ struct CallersProbes {
     @Test(arguments: [LLM.Provider.lmStudio, .localhost(port: 8080)])
     func `a local model distilled from Claude keeps its temperature`(provider: LLM.Provider) throws {
         let name: API.ModelName = "qwen3.5-27b-claude-4.6-opus-reasoning-distilled"
-        let request = conversation(.init(model: name, temperature: 0.2, topP: 0.9)).request(for: provider)
+        let request = conversation(.init(model: name, temperature: 0.2, topP: 0.9)).original.request(for: provider)
         #expect(request.temperature == 0.2)
         #expect(request.top_p == 0.9)
 
         // A gateway may be serving the real thing, so there the name still counts.
         let gateway = try LLM.Provider.other(#require(URL(string: "https://gateway.test/")), apiKey: "k")
-        #expect(conversation(.init(model: "anthropic/claude-opus-5.5", temperature: 0.2)).request(for: gateway).temperature == nil)
+        #expect(conversation(.init(model: "anthropic/claude-opus-5.5", temperature: 0.2)).original.request(for: gateway).temperature == nil)
     }
 
     // MARK: - The reroute
@@ -77,13 +77,13 @@ struct CallersProbes {
         await llm.use(transport)
         var completed: LLM.ConversationResponse?
         if streaming {
-            for try await event in await llm.streamChat(conversation: old) {
+            for try await event in await llm.original.streamChat(conversation: old) {
                 if case let .completed(response) = event {
                     completed = response
                 }
             }
         } else {
-            completed = try await llm.chat(conversation: old)
+            completed = try await llm.original.chat(conversation: old)
         }
         return try (#require(completed), #require(transport.bodies().first))
     }
@@ -153,7 +153,7 @@ struct CallersProbes {
     @Test func `a stored GPT-4o conversation keeps its frequency penalty`() throws {
         let openAI = LLM.Provider.openAI(apiKey: "k")
         let old = conversation(.init(model: .gpt4o, frequencyPenalty: 0.5))
-        #expect(old.request(for: openAI).frequency_penalty == 0.5)
+        #expect(old.original.request(for: openAI).frequency_penalty == 0.5)
         #expect(try body(LLM.Request(conversation: old, provider: openAI), openAI)["frequency_penalty"] == .number(0.5))
     }
 
@@ -206,7 +206,7 @@ struct CallersProbes {
             let server = StubServer(body: reply)
             for provider in [LLM.Provider.other(server.url, apiKey: nil), .anthropic(apiKey: "k", baseURL: server.url)] {
                 await #expect {
-                    _ = try await record(LLM(provider: provider).streamChat(conversation: conversation(.init())))
+                    _ = try await record(LLM(provider: provider).original.streamChat(conversation: conversation(.init())))
                 } throws: { error in
                     guard case API.OpenAIError.providerError(code: "402", message: "Out of credit") = error else { return false }
                     return true
@@ -223,7 +223,7 @@ struct CallersProbes {
             data: [DONE]
 
             """)
-            let stream = await LLM(provider: .other(server.url, apiKey: nil)).streamChat(conversation: conversation(.init()))
+            let stream = await LLM(provider: .other(server.url, apiKey: nil)).original.streamChat(conversation: conversation(.init()))
             #expect(try await record(stream).completed?.text == "Hi")
         }
     #endif

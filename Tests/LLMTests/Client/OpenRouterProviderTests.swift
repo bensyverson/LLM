@@ -21,7 +21,7 @@ struct OpenRouterProviderTests {
         let api = LLM.OpenAICompatibleAPI.openRouter(apiKey: "k")
         #expect(api.baseURL.appending(path: api.chatEndpoint).absoluteString == "https://openrouter.ai/api/v1/chat/completions")
         #expect(api.authenticationMethod == .bearer(apiKey: "k"))
-        #expect(provider.model(type: .flagship, inference: .direct) == .placeholder, "It has no tiers: callers name a model")
+        #expect(provider.original.model(type: .flagship, inference: .direct) == .placeholder, "It has no tiers: callers name a model")
     }
 
     /// OpenRouter reports no limits, so a conservative default would never be raised.

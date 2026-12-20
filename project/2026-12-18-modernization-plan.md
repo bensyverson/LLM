@@ -545,6 +545,8 @@ Phases 0 to 7, the Linux fixes and the migration guide are on `main`, pushed on 
 1. Move Operator to the new API, as its own project. Start it by setting up the shared rules there (the owner asked, 2026-12-20): `agents init github.com/bensyverson/agents-md`, enable the modules LLM uses, then cut its `AGENTS.md` head down to what is specific to Operator, as LLM's commit `7c2ad14` did.
 2. Deprecation warnings, once Operator has moved. Try them on a small part first (section 12).
 
+> **Update, 2026-12-20:** both are done, and OperativeKit has moved too. Only the calls are deprecated (`chat`, `start`/`continueConversation`, the `stream*` methods, `request(for:)`, `Provider.model(type:inference:)`), not the data types section 5 lists. Deprecating `Conversation` would warn on decoding a stored one, which is the first step of migrating it, and `ModelType` still picks the embedding model. The `ModelName` fact properties stay as they are: their replacement, `modelInfo(for:)`, needs a network call. Swift Testing refuses tests marked deprecated, so the tests reach the old calls through `Tests/LLMTests/Support/OriginalAPI.swift`.
+
 The optional half of Phase 8, rebuilding the original API on the new core, is recommended against.
 
 ### Checks

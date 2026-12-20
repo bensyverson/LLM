@@ -100,7 +100,7 @@ public extension LLM.OpenAICompatibleAPI.ContentPart {
     ///   - data: The raw image data.
     ///   - filename: An optional filename.
     ///   - description: An optional text description.
-    /// - Throws: ``LLM.OpenAICompatibleAPI.ContentPartError/unknownMediaType(_:)`` if the format cannot be determined.
+    /// - Throws: ``LLM/LLM/OpenAICompatibleAPI/ContentPartError/unknownMediaType(_:)`` if the format cannot be determined.
     static func image(data: Data, filename: String? = nil, description: String? = nil) throws -> Self {
         guard let mediaType = inferMediaType(from: data) else {
             throw LLM.OpenAICompatibleAPI.ContentPartError.unknownMediaType("(data)")

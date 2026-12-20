@@ -246,8 +246,8 @@ private enum Call: CaseIterable {
         switch self {
         case .send: _ = try await llm.send(hello)
         case .models: _ = try await llm.models()
-        case .chat: _ = try await llm.startConversation(systemPrompt: "", userMessage: "Hi")
-        case .streamConversation: for try await _ in await llm.streamConversation(systemPrompt: "", userMessage: "Hi") {}
+        case .chat: _ = try await llm.original.startConversation(systemPrompt: "", userMessage: "Hi")
+        case .streamConversation: for try await _ in await llm.original.streamConversation(systemPrompt: "", userMessage: "Hi") {}
         case .embedding: _ = try await llm.embedding(input: "x")
         }
     }
@@ -417,7 +417,7 @@ struct StreamProbes {
         defer { server.stop() }
         let llm = LLM(provider: anthropic ? .anthropic(apiKey: "k", baseURL: server.url) : .other(server.url, apiKey: nil))
         var result: (String?, [String])?
-        for try await event in await llm.streamConversation(systemPrompt: "", userMessage: "Hi") {
+        for try await event in await llm.original.streamConversation(systemPrompt: "", userMessage: "Hi") {
             if case let .completed(response) = event {
                 result = (response.text, response.warnings)
             }

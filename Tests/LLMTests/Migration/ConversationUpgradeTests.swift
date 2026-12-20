@@ -43,7 +43,7 @@ struct ConversationUpgradeTests {
     @Test func `a tier becomes the exact model it stood for`() {
         for provider in [anthropic, openAI, mistral] {
             let request = LLM.Request(conversation: conversation(.init(modelType: .flagship)), provider: provider)
-            #expect(request.model == provider.model(type: .flagship, inference: .direct))
+            #expect(request.model == provider.original.model(type: .flagship, inference: .direct))
         }
         #expect(LLM.Request(conversation: conversation(.init(model: "m")), provider: anthropic).model == "m")
     }

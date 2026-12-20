@@ -10,6 +10,7 @@ import Foundation
     import FoundationNetworking
 #endif
 
+@available(*, deprecated, message: "Use stream(_:) with an exact model instead. See Moving to the New API in the documentation.")
 public extension LLM {
     /// Streams a chat conversation, yielding incremental deltas as they arrive.
     ///
@@ -111,7 +112,7 @@ extension LLM {
         try await chatRateLimiter.acquire(tokens: tokenCount)
 
         // Pre-process: non-vision fallback and image resizing
-        let model = conversation.configuration.model ?? provider.model(type: conversation.configuration.modelType, inference: conversation.configuration.inference)
+        let model = conversation.configuration.model ?? provider.tierModel(conversation.configuration.modelType)
         let hasMedia = conversation.messages.contains { $0.hasMedia }
         var effectiveConversation = conversation
 
@@ -122,7 +123,7 @@ extension LLM {
         }
 
         // Build request with streaming enabled
-        var request = effectiveConversation.request(for: provider)
+        var request = effectiveConversation.chatCompletion(for: provider)
         if request.needsResponses(from: provider) {
             let (response, warnings) = try await streamThroughResponses(
                 request, inference: conversation.configuration.inference, continuation: continuation,

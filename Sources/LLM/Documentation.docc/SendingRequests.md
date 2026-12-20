@@ -21,8 +21,8 @@ let response = try await llm.send(.init(
 print(response.text ?? "")
 ```
 
-Use this API for new code. ``LLM/LLM/Conversation`` and ``LLM/LLM/ChatConfiguration`` keep working, but they
-can't carry reasoning from one turn to the next.
+The original API, which picks a model by tier, still works but is deprecated. <doc:MigratingFromTiers> shows how to
+move.
 
 ### What gets sent
 

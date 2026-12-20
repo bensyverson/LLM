@@ -60,7 +60,7 @@ import Testing
         configuration: config,
     ).addingUserMessage("Find something")
 
-    let request = conversation.request(for: .openAI(apiKey: "test"))
+    let request = conversation.original.request(for: .openAI(apiKey: "test"))
 
     #expect(request.tools?.count == 1)
     #expect(request.tools?[0].function.name == "search")
@@ -74,7 +74,7 @@ import Testing
         configuration: config,
     ).addingUserMessage("Hello")
 
-    let request = conversation.request(for: .openAI(apiKey: "test"))
+    let request = conversation.original.request(for: .openAI(apiKey: "test"))
 
     #expect(request.tools == nil)
     #expect(request.tool_choice == nil)

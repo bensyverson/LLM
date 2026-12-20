@@ -7,7 +7,7 @@ You are working on LLM, a Swift package that gives OpenAI, Anthropic, Mistral, O
 It holds two APIs side by side:
 
 - **The new API** names an exact model: `send`, `stream`, `decide` and `models()`. The neutral types are in `Core/`, each provider's format in `Wires/`, decisions in `Decisions/`, model facts in `Catalog/`, and the network in `Transport/`. New work goes here.
-- **The original API** picks a model by tier: `ChatConfiguration`, `Conversation`, `streamChat`. It is the files directly in `Sources/LLM/`. Fix bugs in it, but don't extend it.
+- **The original API** picks a model by tier: `ChatConfiguration`, `Conversation`, `streamChat`. It is the files directly in `Sources/LLM/`. Its calls are deprecated, its data types aren't, because stored conversations have to be decoded. Fix bugs in it, but don't extend it. Tests reach its calls through `.original` (`Tests/LLMTests/Support/OriginalAPI.swift`), which keeps the build free of warnings.
 
 **[Operator](https://github.com/bensyverson/Operator)** is the agent loop built on LLM: many requests, running tools, budgets. LLM is one request and one reply. Operator tracks LLM's `main`, so a push reaches it at once.
 

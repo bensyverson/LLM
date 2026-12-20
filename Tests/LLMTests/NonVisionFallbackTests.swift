@@ -125,7 +125,7 @@ import Testing
             .image(data: imageData, mediaType: "image/jpeg"),
         ])
 
-    let request = conversation.request(for: .openAI(apiKey: "test"))
+    let request = conversation.original.request(for: .openAI(apiKey: "test"))
     let encoder = JSONEncoder()
     let data = try encoder.encode(request)
     let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -149,7 +149,7 @@ import Testing
             .image(data: imageData, mediaType: "image/jpeg"),
         ])
 
-    let request = conversation.request(for: .anthropic(apiKey: "test"))
+    let request = conversation.original.request(for: .anthropic(apiKey: "test"))
     let encoder = JSONEncoder()
     let data = try encoder.encode(request)
     let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])

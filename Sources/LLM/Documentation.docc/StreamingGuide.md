@@ -1,89 +1,52 @@
 # Streaming
 
-Receive incremental response deltas as the model generates text.
+Show a reply as the model writes it.
 
 ## Overview
 
-Streaming lets you display partial results to the user as the model generates them,
-rather than waiting for the full response. LLM provides streaming through
-`AsyncThrowingStream<StreamEvent, Error>`.
-
-### Stream a conversation
+``LLM/LLM/stream(_:)`` takes the same ``LLM/LLM/Request`` as ``LLM/LLM/send(_:)``, and passes on each piece of the
+reply as it arrives:
 
 ```swift
-let stream = await openai.streamChat(conversation: conversation)
-
-for try await event in stream {
+for try await event in llm.stream(request) {
     switch event {
-    case .textDelta(let text):
-        print(text, terminator: "")
-    case .thinkingDelta(let thinking):
-        // Model's internal reasoning (Anthropic extended thinking, OpenAI reasoning)
+    case let .text(delta, _):
+        print(delta, terminator: "")
+    case let .reasoning(delta):
+        showThinking(delta)
+    case let .toolCall(delta):
+        prepare(delta)
+    case .audio:
         break
-    case .toolCallDelta(let delta):
-        // Incremental tool call data
-        break
-    case .completed(let response):
-        // Final ConversationResponse with full text and updated conversation
-        print("\n---")
-        print("Total tokens: \(response.rawResponse.usage.total_tokens ?? 0)")
+    case let .completed(response):
+        request.messages.append(response.message)
     }
 }
 ```
 
-### Convenience methods
+### Events
 
-Start a new streaming conversation or continue an existing one:
+- ``LLM/LLM/Event/text(_:phase:)`` is more of the reply's text.
+- ``LLM/LLM/Event/reasoning(_:)`` is more of the model's reasoning, where the provider shares it.
+- ``LLM/LLM/Event/toolCall(_:)`` is more of a tool call: its id and name first, then its arguments in fragments.
+- ``LLM/LLM/Event/audio(_:)`` is more of a spoken reply.
+- ``LLM/LLM/Event/completed(_:)`` is always the last event. It holds the same ``LLM/LLM/Response`` that
+  ``LLM/LLM/send(_:)`` returns.
 
-```swift
-// Start new
-let stream = await openai.streamConversation(
-    systemPrompt: "You are a helpful assistant.",
-    userMessage: "Tell me a story."
-)
+Wait for the completed reply before you run a tool. Until then, a call's arguments aren't whole.
 
-// Continue existing
-let stream = await openai.streamContinueConversation(
-    conversation,
-    userMessage: "Make it longer."
-)
-```
+### Errors and cancellation
 
-### Stream events
+The stream throws an ``LLM/LLM/APIError`` if the request fails, or if the reply breaks off or reports an error partway
+through. What already arrived has been delivered, but there is no ``LLM/LLM/Event/completed(_:)``.
 
-- ``LLM/LLM/StreamEvent/textDelta(_:)`` — A fragment of the model's text response.
-- ``LLM/LLM/StreamEvent/thinkingDelta(_:)`` — A fragment of the model's reasoning.
-- ``LLM/LLM/StreamEvent/toolCallDelta(_:)`` — Incremental tool call data (id, name, arguments).
-- ``LLM/LLM/StreamEvent/completed(_:)`` — The final ``LLM/LLM/ConversationResponse`` with accumulated results.
+To stop early, break out of the loop and let go of the stream, or cancel the task that reads it. Either one cancels the
+request. A cancelled task sees the stream end without a ``LLM/LLM/Event/completed(_:)``.
 
-The `.completed` event is always the last event in the stream and contains the same
-``LLM/LLM/ConversationResponse`` you would get from the non-streaming API.
+## Topics
 
-### Errors, warnings and cancellation
+### Streaming
 
-If the provider reports an error partway through, the stream throws
-``LLM/LLM/OpenAICompatibleAPI/OpenAIError/providerError(code:message:)``. Any text already
-received has been delivered, but there is no `.completed` event.
-
-If a provider sends something the library doesn't recognize, that part is skipped, the
-stream goes on, and ``LLM/LLM/ConversationResponse/warnings`` on the `.completed` event
-says what was skipped. There is also a warning if the stream ends without saying that the reply
-is finished. It may have broken off, though some local servers never mark the end.
-
-To stop early, break out of the loop and let go of the stream, or cancel the task reading it.
-Either one cancels the underlying request.
-
-### Multimodal messages
-
-Streaming works identically with multimodal messages — no special handling is needed.
-Use the `[ContentPart]` overloads to include images in streamed conversations:
-
-```swift
-let stream = await openai.streamConversation(
-    systemPrompt: "You are a helpful assistant.",
-    userMessage: [
-        .text("What's in this image?"),
-        .image(data: imageData, mediaType: "image/jpeg"),
-    ]
-)
-```
+- ``LLM/LLM/stream(_:)``
+- ``LLM/LLM/Event``
+- ``LLM/LLM/ToolCallDelta``

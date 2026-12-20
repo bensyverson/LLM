@@ -22,8 +22,8 @@ management so you can focus on building your application.
 - **Adaptive rate limiting** that reads limits from response headers and adjusts automatically
 - **Streaming** with incremental text, thinking, and tool call deltas
 - **Tool calling** with a unified interface across OpenAI and Anthropic formats
-- **Conversation management** that tracks message history and handles assistant replies
-- **Multimodal** support for images and PDFs with automatic provider-specific encoding, resizing, and non-vision fallback
+- **Conversations** that keep the model's reasoning from one turn to the next
+- **Multimodal** support for images and PDFs, written in each provider's own format
 - **Decisions** that answer typed questions with probabilities, categories and scores
 - **Audio** clips in and out, with spoken replies that can play as they arrive
 
@@ -33,7 +33,6 @@ management so you can focus on building your application.
 
 - <doc:GettingStarted>
 - <doc:SendingRequests>
-- <doc:MigratingFromTiers>
 - ``LLM/LLM``
 - ``LLM/LLM/Provider``
 - ``LLM/LLM/send(_:)``
@@ -46,17 +45,10 @@ management so you can focus on building your application.
 - <doc:MakingDecisions>
 - ``LLM/LLM/decide(_:)``
 
-### Chat and Conversations
-
-- ``LLM/LLM/Conversation``
-- ``LLM/LLM/ConversationConfiguration``
-- ``LLM/LLM/ConversationResponse``
-- ``LLM/LLM/ChatConfiguration``
-
 ### Streaming
 
 - <doc:StreamingGuide>
-- ``LLM/LLM/StreamEvent``
+- ``LLM/LLM/Event``
 - ``LLM/LLM/ToolCallDelta``
 
 ### Tools
@@ -70,8 +62,7 @@ management so you can focus on building your application.
 ### Multimodal
 
 - <doc:MultimodalContent>
-- <doc:ImageHandling>
-- ``LLM/LLM/OpenAICompatibleAPI/ContentPart``
+- ``LLM/LLM/Block``
 
 ### Rate Limiting
 
@@ -81,6 +72,17 @@ management so you can focus on building your application.
 
 ### Models
 
+- ``LLM/LLM/OpenAICompatibleAPI/ModelName``
+
+### The Original API
+
+- <doc:MigratingFromTiers>
+- <doc:ImageHandling>
+- ``LLM/LLM/ChatConfiguration``
+- ``LLM/LLM/Conversation``
+- ``LLM/LLM/ConversationConfiguration``
+- ``LLM/LLM/ConversationResponse``
+- ``LLM/LLM/StreamEvent``
 - ``LLM/LLM/ModelType``
 - ``LLM/LLM/InferenceType``
-- ``LLM/LLM/OpenAICompatibleAPI/ModelName``
+- ``LLM/LLM/OpenAICompatibleAPI/ContentPart``

@@ -101,7 +101,7 @@ import Testing
         .addingUserMessage("Hello")
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     // OpenAI: system should be in messages array, not in system field
     #expect(request.system == nil)
@@ -120,7 +120,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.max_tokens == nil)
     #expect(request.max_completion_tokens == 500)
@@ -135,7 +135,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.stop == nil)
     #expect(request.stop_sequences == nil)
@@ -152,7 +152,7 @@ import Testing
     ).addingUserMessage("Think about this")
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     // GPT-5.2 with reasoning should auto-set reasoning_effort to .high
     #expect(request.reasoning_effort == .high)
@@ -170,7 +170,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.temperature == nil)
     #expect(request.top_p == nil)
@@ -189,7 +189,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.temperature == nil)
     #expect(request.top_p == nil)
@@ -203,7 +203,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     // OpenAI doesn't use thinking parameter
     #expect(request.thinking == nil)
@@ -216,7 +216,7 @@ import Testing
         .addingUserMessage("Hello")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     // Anthropic with caching (default): system = nil, systemBlocks with cache_control on blocks
     #expect(request.system == nil)
@@ -236,7 +236,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.max_tokens == 500)
     #expect(request.max_completion_tokens == nil)
@@ -250,7 +250,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.stop == nil)
     #expect(request.stop_sequences == ["END", "STOP"])
@@ -264,7 +264,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.frequency_penalty == nil)
 }
@@ -280,7 +280,7 @@ import Testing
     ).addingUserMessage("Think about this")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.thinking != nil)
     #expect(request.thinking?.type == .enabled)
@@ -295,7 +295,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     // Anthropic doesn't use reasoning_effort
     #expect(request.reasoning_effort == nil)
@@ -309,7 +309,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.model == .claude45Haiku)
 }
@@ -322,7 +322,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.model == .claude45Haiku)
 }
@@ -335,7 +335,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.model == .claude47Opus)
 }
@@ -348,7 +348,7 @@ import Testing
         .addingAssistantMessage("4")
         .addingUserMessage("And 3+3?")
 
-    let request = conversation.request(for: .openAI(apiKey: "test"))
+    let request = conversation.original.request(for: .openAI(apiKey: "test"))
 
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
@@ -384,7 +384,7 @@ import Testing
         .addingAssistantMessage("4")
         .addingUserMessage("And 3+3?")
 
-    let request = conversation.request(for: .anthropic(apiKey: "test"))
+    let request = conversation.original.request(for: .anthropic(apiKey: "test"))
 
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
@@ -433,7 +433,7 @@ import Testing
     ).addingUserMessage("Solve this puzzle")
 
     // Test OpenAI serialization
-    let openAIRequest = conversation.request(for: .openAI(apiKey: "test"))
+    let openAIRequest = conversation.original.request(for: .openAI(apiKey: "test"))
     let openAIData = try JSONEncoder().encode(openAIRequest)
     let openAIJson = try #require(JSONSerialization.jsonObject(with: openAIData) as? [String: Any])
 
@@ -443,7 +443,7 @@ import Testing
     #expect(openAIJson["thinking"] == nil || openAIJson["thinking"] is NSNull)
 
     // Test Anthropic serialization
-    let anthropicRequest = conversation.request(for: .anthropic(apiKey: "test"))
+    let anthropicRequest = conversation.original.request(for: .anthropic(apiKey: "test"))
     let anthropicData = try JSONEncoder().encode(anthropicRequest)
     let anthropicJson = try #require(JSONSerialization.jsonObject(with: anthropicData) as? [String: Any])
 
@@ -528,7 +528,7 @@ import Testing
     ).addingUserMessage("Hello")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.system == "You are helpful")
     #expect(request.systemBlocks == nil)
@@ -542,7 +542,7 @@ import Testing
     ).addingUserMessage("Hello")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     // With caching, should use systemBlocks with per-block cache_control
     #expect(request.system == nil)
@@ -562,7 +562,7 @@ import Testing
     ).addingUserMessage("Hi")
 
     let provider = LLM.Provider.anthropic(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     #expect(request.systemBlocks?[0].cache_control?.ttl == .fiveMinutes)
 }
@@ -573,7 +573,7 @@ import Testing
         .addingAssistantMessage("4")
         .addingUserMessage("And 3+3?")
 
-    let request = conversation.request(for: .anthropic(apiKey: "test"))
+    let request = conversation.original.request(for: .anthropic(apiKey: "test"))
 
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
@@ -607,7 +607,7 @@ import Testing
     .addingAssistantMessage("Hi")
     .addingUserMessage("Bye")
 
-    let request = conversation.request(for: .anthropic(apiKey: "test"))
+    let request = conversation.original.request(for: .anthropic(apiKey: "test"))
 
     let data = try JSONEncoder().encode(request)
     let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -627,7 +627,7 @@ import Testing
     let conversation = LLM.Conversation(systemPrompt: "System")
         .addingUserMessage("Hello")
 
-    let request = conversation.request(for: .anthropic(apiKey: "test"))
+    let request = conversation.original.request(for: .anthropic(apiKey: "test"))
 
     let data = try JSONEncoder().encode(request)
     let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -656,7 +656,7 @@ import Testing
         .addingToolResultMessage(toolCallId: "call_123", content: "Sunny, 72°F")
         .addingUserMessage("Thanks!")
 
-    let request = conversation.request(for: .anthropic(apiKey: "test"))
+    let request = conversation.original.request(for: .anthropic(apiKey: "test"))
 
     let data = try JSONEncoder().encode(request)
     let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -681,7 +681,7 @@ import Testing
     ).addingUserMessage("Hello")
 
     let provider = LLM.Provider.openAI(apiKey: "test")
-    let request = conversation.request(for: provider)
+    let request = conversation.original.request(for: provider)
 
     // OpenAI doesn't use system field or systemBlocks
     #expect(request.system == nil)

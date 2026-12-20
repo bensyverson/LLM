@@ -14,7 +14,7 @@ public extension LLM {
     /// A configurable client for any OpenAI-compatible chat completions API.
     ///
     /// This type handles URL construction, authentication headers, and endpoint routing.
-    /// Use the static factory methods (``openAI(apiKey:)``, ``anthropic(apiKey:)``,
+    /// Use the static factory methods (``openAI(apiKey:)``, ``anthropic(apiKey:baseURL:)``,
     /// ``localhost(port:)``) for common providers, or the full initializer for custom endpoints.
     struct OpenAICompatibleAPI: Friendly {
         /// A model identifier for OpenAI-compatible APIs.

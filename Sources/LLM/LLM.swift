@@ -16,11 +16,11 @@ typealias Friendly = Codable & Equatable & Hashable & Sendable
 /// The main entry point for interacting with language model APIs.
 ///
 /// `LLM` is an actor that manages a provider connection, rate limiters, and a URL session.
-/// Create an instance with a ``Provider``, then call chat or streaming methods.
+/// Create an instance with a ``Provider``, then call ``send(_:)`` or ``stream(_:)``.
 ///
 /// ```swift
 /// let llm = LLM(provider: .openAI(apiKey: "sk-..."))
-/// let response: String = try await llm.chat(configuration: config)
+/// let response = try await llm.send(.init(model: "gpt-6.2-sol", user: "Hello!"))
 /// ```
 public actor LLM {
     /// Errors that can occur during LLM API calls.

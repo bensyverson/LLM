@@ -33,10 +33,16 @@ public extension LLM {
 
 public extension LLM.Provider {
     /// Returns the concrete model name for this provider given a model tier and inference type.
+    @available(*, deprecated, message: "Name an exact model instead, such as \"claude-opus-5-5\".")
     func model(
         type: LLM.ModelType,
         inference _: LLM.InferenceType,
     ) -> LLM.OpenAICompatibleAPI.ModelName {
+        tierModel(type)
+    }
+
+    /// The model a tier stands for, for callers inside the library, where a deprecation warning would be noise.
+    internal func tierModel(_ type: LLM.ModelType) -> LLM.OpenAICompatibleAPI.ModelName {
         switch self {
         case .openAI(apiKey: _):
             // GPT-5 models have native reasoning via reasoning_effort parameter

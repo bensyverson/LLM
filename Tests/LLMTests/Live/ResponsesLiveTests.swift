@@ -35,7 +35,7 @@ struct ResponsesLiveTests {
     private func streamed(_ llm: LLM, _ conversation: LLM.Conversation) async throws -> LLM.ConversationResponse {
         var text = ""
         var completed: LLM.ConversationResponse?
-        for try await event in await llm.streamChat(conversation: conversation) {
+        for try await event in await llm.original.streamChat(conversation: conversation) {
             switch event {
             case let .textDelta(delta): text += delta
             case let .completed(response): completed = response
@@ -52,7 +52,7 @@ struct ResponsesLiveTests {
     func `two turns with a tool`(model: String?, streaming: Bool) async throws {
         let llm = try LLM(provider: .openAI(apiKey: #require(openAIKey)))
         func send(_ conversation: LLM.Conversation) async throws -> LLM.ConversationResponse {
-            streaming ? try await streamed(llm, conversation) : try await llm.chat(conversation: conversation)
+            streaming ? try await streamed(llm, conversation) : try await llm.original.chat(conversation: conversation)
         }
 
         let first = try await send(conversation(model))

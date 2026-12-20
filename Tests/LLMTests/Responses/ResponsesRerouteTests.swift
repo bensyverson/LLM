@@ -68,9 +68,9 @@ struct ResponsesRerouteTests {
     ])
     func `only modern models with tools move`(model: String, moves: Bool) {
         let openAI = LLM.Provider.openAI(apiKey: "test")
-        #expect(conversation(model).request(for: openAI).needsResponses(from: openAI) == moves)
-        #expect(!conversation(model, tools: false).request(for: openAI).needsResponses(from: openAI))
-        #expect(!conversation(model).request(for: .lmStudio).needsResponses(from: .lmStudio))
+        #expect(conversation(model).original.request(for: openAI).needsResponses(from: openAI) == moves)
+        #expect(!conversation(model, tools: false).original.request(for: openAI).needsResponses(from: openAI))
+        #expect(!conversation(model).original.request(for: .lmStudio).needsResponses(from: .lmStudio))
     }
 
     // MARK: - Whole replies
@@ -79,7 +79,7 @@ struct ResponsesRerouteTests {
         let transport = try FakeTransport(canned("responses_gpt-5.5_turn1.json"), canned("responses_gpt-5.5_turn2.json"))
         let llm = await llm(transport)
 
-        let first = try await llm.chat(conversation: conversation())
+        let first = try await llm.original.chat(conversation: conversation())
         let call = try #require(first.toolCalls.first)
         #expect(call.function.name == "get_weather")
         #expect(first.text == nil)
@@ -91,7 +91,7 @@ struct ResponsesRerouteTests {
         #expect(first.rawResponse.usage.prompt_tokens == 89)
         #expect(first.rawResponse.usage.total_tokens == first.rawResponse.usage.completion_tokens.map { $0 + 89 })
 
-        let second = try await llm.chat(conversation: first.conversation.addingToolResultMessage(toolCallId: call.id, content: "18C, rain"))
+        let second = try await llm.original.chat(conversation: first.conversation.addingToolResultMessage(toolCallId: call.id, content: "18C, rain"))
         #expect(second.text?.isEmpty == false)
         #expect(second.rawResponse.choices?.first?.finish_reason == "stop")
 
@@ -113,7 +113,7 @@ struct ResponsesRerouteTests {
     /// Summaries can need organization verification, so callers who didn't ask to reason don't request them.
     @Test func `direct inference asks for no summary`() async throws {
         let transport = try FakeTransport(canned("responses_gpt-5.5_turn2.json"))
-        _ = try await llm(transport).chat(conversation: conversation(inference: .direct))
+        _ = try await llm(transport).original.chat(conversation: conversation(inference: .direct))
         #expect(try transport.bodies()[0]["reasoning"] == nil)
     }
 
@@ -121,7 +121,7 @@ struct ResponsesRerouteTests {
         let transport = try FakeTransport(canned("responses_gpt-5.5_turn2.json"))
         var history = conversation()
         history.messages.append(API.ChatMessage(content: "Use Celsius.", role: .system))
-        _ = try await llm(transport).chat(conversation: history)
+        _ = try await llm(transport).original.chat(conversation: history)
         #expect(try transport.bodies()[0]["input"] == parsed("""
         [{"role":"user","content":[{"type":"input_text","text":"Weather in Paris?"}]},
          {"role":"system","content":"Use Celsius."}]
@@ -131,7 +131,7 @@ struct ResponsesRerouteTests {
     /// Chat Completions answers with empty text here, and callers rely on getting a response.
     @Test func `running out of tokens while reasoning returns empty text`() async throws {
         let body = #"{"model":"m","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[{"type":"reasoning","summary":[]}]}"#
-        let response = try await llm(FakeTransport(.init(body: body))).chat(conversation: conversation())
+        let response = try await llm(FakeTransport(.init(body: body))).original.chat(conversation: conversation())
         #expect(response.text == "")
         #expect(response.rawResponse.choices?.first?.finish_reason == "length")
     }
@@ -139,7 +139,7 @@ struct ResponsesRerouteTests {
     @Test func `a refusal throws as it always has`() async {
         let body = #"{"model":"m","status":"completed","output":[{"type":"message","content":[{"type":"refusal","refusal":"No."}]}]}"#
         await #expect {
-            _ = try await llm(FakeTransport(.init(body: body))).chat(conversation: conversation())
+            _ = try await llm(FakeTransport(.init(body: body))).original.chat(conversation: conversation())
         } throws: { error in
             guard case LLM.LLMError.parseResponse = error else { return false }
             return true
@@ -151,7 +151,7 @@ struct ResponsesRerouteTests {
     @Test func `a streamed reply yields thinking, tool calls and the final response`() async throws {
         let transport = try FakeTransport(canned("responses_gpt-5.5_turn1_stream.txt"), canned("responses_gpt-5.5_turn2_stream.txt"))
         let llm = await llm(transport)
-        let first = try await collect(llm.streamChat(conversation: conversation()))
+        let first = try await collect(llm.original.streamChat(conversation: conversation()))
         let completed = try #require(first.completed)
         #expect(!first.thinking.isEmpty)
         #expect(first.thinking == completed.thinking)
@@ -160,7 +160,7 @@ struct ResponsesRerouteTests {
         #expect(completed.rawResponse.usage.prompt_tokens == 89)
 
         let next = completed.conversation.addingToolResultMessage(toolCallId: completed.toolCalls[0].id, content: "18C, rain")
-        let second = try await collect(llm.streamChat(conversation: next))
+        let second = try await collect(llm.original.streamChat(conversation: next))
         #expect(!second.text.isEmpty)
         #expect(second.text == second.completed?.text)
         #expect(second.completed?.conversation.messages.last?.textContent == second.text)
@@ -175,9 +175,9 @@ struct ResponsesRerouteTests {
         await #expect {
             let llm = await llm(transport)
             if streaming {
-                _ = try await collect(llm.streamChat(conversation: conversation()))
+                _ = try await collect(llm.original.streamChat(conversation: conversation()))
             } else {
-                _ = try await llm.chat(conversation: conversation())
+                _ = try await llm.original.chat(conversation: conversation())
             }
         } throws: { error in
             guard case API.OpenAIError.badResponseCode(400) = error else { return false }
@@ -188,7 +188,7 @@ struct ResponsesRerouteTests {
     @Test func `an error inside a reply is a provider error`() async {
         let transport = FakeTransport(.init(body: #"{"status":"failed","error":{"code":"server_error","message":"Boom"}}"#))
         await #expect {
-            _ = try await llm(transport).chat(conversation: conversation())
+            _ = try await llm(transport).original.chat(conversation: conversation())
         } throws: { error in
             guard case API.OpenAIError.providerError(code: "server_error", message: "Boom") = error else { return false }
             return true
@@ -201,9 +201,9 @@ struct ResponsesRerouteTests {
         await #expect {
             let llm = await llm(transport)
             if streaming {
-                _ = try await collect(llm.streamChat(conversation: conversation()))
+                _ = try await collect(llm.original.streamChat(conversation: conversation()))
             } else {
-                _ = try await llm.chat(conversation: conversation())
+                _ = try await llm.original.chat(conversation: conversation())
             }
         } throws: { ($0 as? URLError)?.code == .networkConnectionLost }
     }
@@ -211,7 +211,7 @@ struct ResponsesRerouteTests {
     @Test func `a stream that stops early throws instead of looking complete`() async {
         let transport = FakeTransport(.init(body: #"data: {"type":"response.created","response":{}}"# + "\n\n"))
         await #expect(throws: API.OpenAIError.self) {
-            _ = try await collect(llm(transport).streamChat(conversation: conversation()))
+            _ = try await collect(llm(transport).original.streamChat(conversation: conversation()))
         }
     }
 
@@ -219,7 +219,7 @@ struct ResponsesRerouteTests {
         var reply = try canned("responses_gpt-5.5_turn2.json")
         reply.headers = ["x-ratelimit-limit-requests": "777", "x-ratelimit-limit-tokens": "888888"]
         let llm = await llm(FakeTransport(reply))
-        _ = try await llm.chat(conversation: conversation())
+        _ = try await llm.original.chat(conversation: conversation())
         #expect(await llm.chatRateLimiter.maxRequests == 777)
     }
 }

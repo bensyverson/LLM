@@ -76,68 +76,68 @@ import Testing
 
 @Test func `provider model open AI fast direct`() {
     let provider = LLM.Provider.openAI(apiKey: "test-key")
-    let model = provider.model(type: .fast, inference: .direct)
+    let model = provider.original.model(type: .fast, inference: .direct)
     #expect(model == .gpt54Nano)
 }
 
 @Test func `provider model open AI flagship direct`() {
     let provider = LLM.Provider.openAI(apiKey: "test-key")
-    let model = provider.model(type: .flagship, inference: .direct)
+    let model = provider.original.model(type: .flagship, inference: .direct)
     #expect(model == .gpt55)
 }
 
 @Test func `provider model open AI fast reasoning`() {
     let provider = LLM.Provider.openAI(apiKey: "test-key")
-    let model = provider.model(type: .fast, inference: .reasoning)
+    let model = provider.original.model(type: .fast, inference: .reasoning)
     #expect(model == .gpt54Nano)
 }
 
 @Test func `provider model open AI flagship reasoning`() {
     let provider = LLM.Provider.openAI(apiKey: "test-key")
-    let model = provider.model(type: .flagship, inference: .reasoning)
+    let model = provider.original.model(type: .flagship, inference: .reasoning)
     #expect(model == .gpt55)
 }
 
 @Test func `provider model anthropic fast direct`() {
     let provider = LLM.Provider.anthropic(apiKey: "test-key")
-    let model = provider.model(type: .fast, inference: .direct)
+    let model = provider.original.model(type: .fast, inference: .direct)
     #expect(model == .claude45Haiku)
 }
 
 @Test func `provider model anthropic fast reasoning`() {
     let provider = LLM.Provider.anthropic(apiKey: "test-key")
-    let model = provider.model(type: .fast, inference: .reasoning)
+    let model = provider.original.model(type: .fast, inference: .reasoning)
     #expect(model == .claude45Haiku)
 }
 
 @Test func `provider model anthropic flagship direct`() {
     let provider = LLM.Provider.anthropic(apiKey: "test-key")
-    let model = provider.model(type: .flagship, inference: .direct)
+    let model = provider.original.model(type: .flagship, inference: .direct)
     #expect(model == .claude47Opus)
 }
 
 @Test func `provider model anthropic flagship reasoning`() {
     let provider = LLM.Provider.anthropic(apiKey: "test-key")
-    let model = provider.model(type: .flagship, inference: .reasoning)
+    let model = provider.original.model(type: .flagship, inference: .reasoning)
     #expect(model == .claude47Opus)
 }
 
 @Test func `provider model lm studio returns placeholder`() {
     let provider = LLM.Provider.lmStudio
-    #expect(provider.model(type: .fast, inference: .direct) == .placeholder)
-    #expect(provider.model(type: .flagship, inference: .direct) == .placeholder)
-    #expect(provider.model(type: .fast, inference: .reasoning) == .placeholder)
-    #expect(provider.model(type: .flagship, inference: .reasoning) == .placeholder)
+    #expect(provider.original.model(type: .fast, inference: .direct) == .placeholder)
+    #expect(provider.original.model(type: .flagship, inference: .direct) == .placeholder)
+    #expect(provider.original.model(type: .fast, inference: .reasoning) == .placeholder)
+    #expect(provider.original.model(type: .flagship, inference: .reasoning) == .placeholder)
 }
 
 @Test func `provider model localhost returns placeholder`() {
     let provider = LLM.Provider.localhost(port: 8080)
-    #expect(provider.model(type: .fast, inference: .direct) == .placeholder)
-    #expect(provider.model(type: .flagship, inference: .reasoning) == .placeholder)
+    #expect(provider.original.model(type: .fast, inference: .direct) == .placeholder)
+    #expect(provider.original.model(type: .flagship, inference: .reasoning) == .placeholder)
 }
 
 @Test func `provider model other returns placeholder`() throws {
     let provider = try LLM.Provider.other(#require(URL(string: "https://example.com")), apiKey: "key")
-    #expect(provider.model(type: .fast, inference: .direct) == .placeholder)
-    #expect(provider.model(type: .flagship, inference: .reasoning) == .placeholder)
+    #expect(provider.original.model(type: .fast, inference: .direct) == .placeholder)
+    #expect(provider.original.model(type: .flagship, inference: .reasoning) == .placeholder)
 }

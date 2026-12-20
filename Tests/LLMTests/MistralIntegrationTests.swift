@@ -23,7 +23,7 @@ import Testing
         let provider = try LLM.Provider.mistral(apiKey: #require(ProcessInfo.processInfo.environment["MISTRAL_API_KEY"]))
         let llm = LLM(provider: provider)
 
-        let response = try await llm.startConversation(
+        let response = try await llm.original.startConversation(
             systemPrompt: "You are a helpful assistant.",
             userMessage: "What is the capital of France?",
         )
@@ -66,7 +66,7 @@ import Testing
         config.toolChoice = .auto
         config.parallelToolCalls = true
 
-        let response = try await llm.startConversation(
+        let response = try await llm.original.startConversation(
             systemPrompt: "You are a helpful assistant with access to weather tools.",
             userMessage: "What's the weather in San Francisco?",
             configuration: config,
@@ -98,7 +98,7 @@ import Testing
             configuration: LLM.ConversationConfiguration(),
         )
 
-        let request = conversation.request(for: provider)
+        let request = conversation.original.request(for: provider)
 
         // Verify the request is properly configured for Mistral
         #expect(request.useMistralFormat == true, "Should use Mistral format")

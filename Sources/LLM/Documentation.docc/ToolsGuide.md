@@ -4,9 +4,8 @@ Define tools that the model can call, and handle tool results.
 
 ## Overview
 
-LLM supports function calling (tool use) across both OpenAI and Anthropic. You define
-tools with JSON Schema parameters, and the model returns structured tool call requests
-that your code executes.
+Tools work the same way with every provider. You define them with JSON Schema parameters, the
+model asks for calls, and your code runs them and returns the results.
 
 ### Define a tool
 
@@ -26,67 +25,62 @@ let weatherTool = LLM.OpenAICompatibleAPI.ToolDefinition(
 )
 ```
 
-### Use tools in a conversation
-
-Pass tools via ``LLM/LLM/ConversationConfiguration``:
+### Offer it to the model
 
 ```swift
-let config = LLM.ConversationConfiguration(
-    tools: [weatherTool],
-    toolChoice: .auto
-)
-
-var result = try await openai.startConversation(
-    systemPrompt: "You are a weather assistant.",
-    userMessage: "What's the weather in Tokyo?",
-    configuration: config
-)
+var request = LLM.Request(model: "claude-opus-5-5", user: "What's the weather in Tokyo?", tools: [weatherTool])
+var response = try await llm.send(request)
 ```
 
-### Handle tool calls
+### Run the calls and return the results
 
-When the model wants to call a tool, the response will have non-empty
-``LLM/LLM/ConversationResponse/toolCalls``:
+While the model wants tools run, append its message, then answer every call in one message:
 
 ```swift
-if !result.toolCalls.isEmpty {
-    for call in result.toolCalls {
-        let args = call.function.arguments // JSON string
-        let toolResult = executeMyTool(name: call.function.name, args: args)
-
-        // Feed the result back
-        let updated = result.conversation.addingToolResultMessage(
-            toolCallId: call.id,
-            content: toolResult
-        )
-        result = try await openai.chat(conversation: updated)
-    }
+while response.stopReason == .toolUse {
+    request.messages.append(response.message)
+    request.messages.append(.toolResults(response.toolCalls.map { call in
+        // `arguments` is a JSON string.
+        let output = executeMyTool(name: call.function.name, args: call.function.arguments)
+        return LLM.ToolResult(id: call.id, content: [.text(output)])
+    }))
+    response = try await llm.send(request)
 }
 ```
 
+Append the message as it is. It carries the reasoning behind the calls, which some models need to go on.
+
+If a tool fails, set ``LLM/LLM/ToolResult/isError``, and say what went wrong in the content as well. Only Anthropic has a
+field for it.
+
 ### Tool choice
 
-Control how the model uses tools with ``LLM/LLM/OpenAICompatibleAPI/ToolChoice``:
+``LLM/LLM/Request/toolChoice`` controls how the model uses tools:
 
-- `.auto` — The model decides whether to call a tool (default).
-- `.required` — The model must call at least one tool.
-- `.none` — The model must not call any tools.
-- `.tool(name:)` — The model must call the specific named tool.
+- `.auto`: the model decides. Most providers do this unasked.
+- `.required`: the model must call at least one tool.
+- `.tool(name:)`: the model must call this tool.
+- `LLM.OpenAICompatibleAPI.ToolChoice.none`: the model mustn't call any. Write it in full, because a bare `.none` means
+  `nil`, so nothing would be sent.
+
+Some models refuse to be told which tool to call, and say so in an ``LLM/LLM/APIError``.
 
 ### Images in tool results
 
-Anthropic supports returning images in tool results, which is useful for tools that
-generate screenshots or charts. Use the `[ContentPart]` overload:
+A tool can return images, for models that take them there:
 
 ```swift
-let updated = result.conversation.addingToolResultMessage(
-    toolCallId: call.id,
-    content: [
-        .text("Here is the screenshot"),
-        .image(data: screenshotData, mediaType: "image/png"),
-    ]
-)
+LLM.ToolResult(id: call.id, content: [
+    .text("Here is the screenshot"),
+    .image(data: screenshotData, mediaType: "image/png"),
+])
 ```
 
-> Note: OpenAI only supports text in tool results. When sending to OpenAI, image parts
-> in tool results are automatically converted to text placeholders.
+## Topics
+
+### Tools
+
+- ``LLM/LLM/OpenAICompatibleAPI/ToolDefinition``
+- ``LLM/LLM/OpenAICompatibleAPI/ToolCall``
+- ``LLM/LLM/OpenAICompatibleAPI/ToolChoice``
+- ``LLM/LLM/ToolResult``
