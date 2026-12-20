@@ -199,9 +199,11 @@ struct ChatStream: ReplyStream {
 
     /// Readable details arrive in pieces that belong together; encrypted ones arrive whole.
     private mutating func add(_ detail: JSONValue) {
-        // A signature closes a thought, so text after it starts another, unless every piece repeats the signature.
+        // A signature closes a thought, so text or another signature after it starts the next, unless every piece
+        // repeats the signature.
         let isNewThought = details.last?["signature"]?.stringValue?.isEmpty == false
-            && detail["text"]?.stringValue?.isEmpty == false && detail["signature"] != details.last?["signature"]
+            && detail["signature"] != details.last?["signature"]
+            && ["text", "signature"].contains { detail[$0]?.stringValue?.isEmpty == false }
         guard let last = details.last, !isNewThought, last["type"] == detail["type"], last["index"] == detail["index"],
               detail["type"] == .string("reasoning.text") || detail["type"] == .string("reasoning.summary")
         else {

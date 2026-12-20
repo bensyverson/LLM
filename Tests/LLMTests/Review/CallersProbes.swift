@@ -161,7 +161,8 @@ struct CallersProbes {
     @Test(arguments: [
         ("gpt-4o", nil, true), ("ft:gpt-4.1-mini:me", nil, true),
         ("gpt-5.2", nil, true), ("gpt-5.4", nil, true), ("gpt-5.4-nano", nil, true), ("gpt-5.4-nano", .low, false),
-        ("gpt-5.5", nil, false), ("gpt-6-luna", nil, false), ("gpt-9", nil, false), ("o3", nil, false),
+        ("gpt-5.4", API.ChatCompletion.ReasoningEffort.none, true),
+        ("gpt-5.5", nil, false), ("gpt-5.5", API.ChatCompletion.ReasoningEffort.none, true), ("gpt-6-luna", nil, false), ("gpt-9", nil, false), ("o3", nil, false),
     ] as [(String, API.ChatCompletion.ReasoningEffort?, Bool)])
     private func `a frequency penalty goes only to the OpenAI models that take it`(
         model: String, effort: API.ChatCompletion.ReasoningEffort?, isSent: Bool,

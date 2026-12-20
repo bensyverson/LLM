@@ -36,6 +36,10 @@ import Testing
     ("{\"a\":1}\n{\"b\":2}\n[DONE]", [#"{"a":1}"#, #"{"b":2}"#, "[DONE]"]),
     ("{\"a\":\n1}\n{\"b\":2}", ["{\"a\":\n1}", #"{"b":2}"#]),
     ("{broken\n{\"b\":2}", ["{broken", #"{"b":2}"#]),
+    ("not JSON\n{\"b\":\n2}", ["not JSON", "{\"b\":\n2}"]),
+    ("{\"a\":\"cut of\n{\"b\":\n2}", [#"{"a":"cut of"#, "{\"b\":\n2}"]),
+    ("{broken\n{\"b\":2}\n}", ["{broken", #"{"b":2}"#, "}"]),
+    ("{\"a\":\"}\\\"{\",\n\"b\":[\n2]}\n[DONE]", ["{\"a\":\"}\\\"{\",\n\"b\":[\n2]}", "[DONE]"]),
 ])
 func `sse data is divided into chunks`(data: String, chunks: [String]) {
     #expect(LLM.OpenAICompatibleAPI.SSEEvent(event: nil, data: data).chunks == chunks)

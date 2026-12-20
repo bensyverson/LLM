@@ -54,7 +54,17 @@ enum ChatReply {
     /// What a message or delta holds that this library has no place for, such as OpenRouter's `images`.
     static func unreadMembers(of message: JSONValue) -> [String: JSONValue] {
         (message.objectValue ?? [:]).filter { name, value in
-            !knownMembers.contains(name) && ![.null, .string(""), .array([]), .object([:])].contains(value)
+            !knownMembers.contains(name) && !isBlank(value)
+        }
+    }
+
+    /// Whether a value says nothing, like the `{"refusal": null}` or `false` that some gateways add to every message.
+    private static func isBlank(_ value: JSONValue) -> Bool {
+        switch value {
+        case .null, .bool(false), .string(""): true
+        case let .array(values): values.allSatisfy(isBlank)
+        case let .object(members): members.values.allSatisfy(isBlank)
+        default: false
         }
     }
 

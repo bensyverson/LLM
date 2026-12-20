@@ -158,8 +158,8 @@ A model that declines to answer no longer throws. Check for ``LLM/LLM/StopReason
 
 The original API adjusts some requests on the way out:
 
-- Parameters that newer models reject, such as `temperature`, are left out. So is `frequencyPenalty` for OpenAI models
-  that reason.
+- Parameters that newer models reject, such as `temperature`, are left out. So is `frequencyPenalty` when an
+  OpenAI model reasons, as all do by default since GPT-5.5.
 - With `.reasoning`, GPT-5 and later OpenAI models use high effort and no output limit unless you set
   `reasoningEffort` or `maxTokens`.
 - PDFs reach Anthropic only. Elsewhere, a text placeholder replaces them.

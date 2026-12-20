@@ -64,11 +64,12 @@ extension LLM.OpenAICompatibleAPI.ModelName {
 
     /// Whether `frequency_penalty` must be left out of requests to this provider.
     ///
-    /// OpenAI's models refuse it whenever they reason. GPT-5.1 to 5.4 do that only when a request sets an effort.
+    /// OpenAI's models refuse it whenever they reason. Effort `none` turns that off, where a model takes it, and
+    /// GPT-5.1 to 5.4 don't reason unless a request sets an effort.
     func rejectsFrequencyPenalty(from provider: LLM.Provider, effort: LLM.OpenAICompatibleAPI.ChatCompletion.ReasoningEffort?) -> Bool {
         guard provider.isOpenAI, !isLegacySamplingGPT else { return provider.isAnthropic }
         let reasonsOnlyWhenAsked = rawValue.prefixMatch(of: /(ft:)?gpt-5\.[1-4]($|[^0-9])/) != nil
-        return effort != nil || !reasonsOnlyWhenAsked
+        return effort.map { $0 != .none } ?? !reasonsOnlyWhenAsked
     }
 
     /// Whether reasoning follows GPT-5's rules: no output cap unless the caller sets one, and high effort by default.

@@ -11,6 +11,8 @@ import Testing
 
 @Suite("Wire review probes")
 struct WireProbes {
+    private typealias API = LLM.OpenAICompatibleAPI
+
     private let ok = HTTPReply(status: 200, headers: [:])
 
     private func run<S: ReplyStream>(_: S.Type, _ payloads: [String]) throws -> (events: [LLM.Event], response: LLM.Response?) {
@@ -146,6 +148,29 @@ struct WireProbes {
         #expect(replay?.json["reasoning_details"]?.arrayValue?.map { $0["text"] } == [.string("AB")])
     }
 
+    /// Claude can be told to leave its thinking out, and then a thought is a signature alone.
+    @Test func `signatures without text stay apart too`() throws {
+        func detail(_ members: String) -> String {
+            chunk(#"{"reasoning_details":[{"type":"reasoning.text","index":0,\#(members)}]}"#)
+        }
+        let response = try run(ChatStream.self, [
+            detail(#""text":"A""#), detail(#""text":"","signature":"sA""#), detail(#""signature":"sB""#), detail(#""text":"","signature":"sC""#),
+            chunk(#"{"content":"Hi"}"#, finish: #""stop""#),
+        ]).response
+        guard case let .reasoning(_, replay) = response?.message.content.first else { Issue.record("none"); return }
+        let details = replay?.json["reasoning_details"]?.arrayValue ?? []
+        #expect(details.map { $0["signature"] } == [.string("sA"), .string("sB"), .string("sC")])
+        #expect(details.first?["text"] == .string("A"))
+    }
+
+    /// Gateways add members of their own, with nothing in them.
+    @Test(arguments: [#""provider_specific_fields":{"refusal":null,"notes":[""]}"#, #""prefix":false"#])
+    func `members that say nothing bring no warning`(member: String) throws {
+        let message = #"{"role":"assistant","content":"Hi",\#(member)}"#
+        #expect(try chat(message).warnings == [])
+        #expect(try run(ChatStream.self, [chunk(message, finish: #""stop""#)]).response?.warnings == [])
+    }
+
     /// OpenRouter once sent pictures this way.
     @Test func `members beside the content are kept or remarked on`() throws {
         let message = #"{"role":"assistant","content":"Here","function_call":null,"annotations":[],"images":[{"type":"image_url"}]}"#
@@ -265,6 +290,38 @@ struct WireProbes {
         )
         #expect(String(decoding: body, as: UTF8.self).contains(#""input":{"z": 1.0, "id": 12345678901234567890},"#))
         #expect(throws: Never.self) { try JSONDecoder().decode(JSONValue.self, from: body) }
+    }
+
+    private func long(_ arguments: String) -> LLM.Block {
+        .toolCall(API.ToolCall(id: "t", function: API.FunctionCall(name: "f", arguments: arguments)))
+    }
+
+    /// `JSONDecoder` takes a trailing comma and a byte order mark, but JSON has neither.
+    @Test(arguments: [
+        (#"{"n":12345678901234567890,}"#, #"{"n":12345678901234567890}"#),
+        ("\u{FEFF}" + #"{"n":12345678901234567890}"#, #"{"n":12345678901234567890}"#),
+        (#"{"l":[12345678901234567890 , ] , "s":",]\",}\\"}"#, #"{"l":[12345678901234567890  ] , "s":",]\",}\\"}"#),
+    ])
+    func `exact tool input is strict JSON`(arguments: String, input: String) throws {
+        let request = LLM.Request(model: "m", messages: [LLM.Message(role: .assistant, content: [long(arguments)])])
+        let body = try String(decoding: MessagesCoder.body(for: request, streaming: false), as: UTF8.self)
+        #expect(body.contains(#""input":\#(input),"name""#))
+    }
+
+    @Test func `every exact tool input is put back, and no text is taken for one`() throws {
+        let first = #"{"n":12345678901234567890}"#, second = #"{"n":0.12345678901234567890}"#
+        let lookalike = "llm-exact-input:" + Data(first.utf8).base64EncodedString()
+        let texts = [lookalike, "see \"" + lookalike, lookalike + "\""]
+        let request = LLM.Request(model: "m", messages: [
+            LLM.Message(role: .assistant, content: [long(first), long(second), long(first)]),
+            LLM.Message(role: .user, content: texts.map { .text($0) } + [.toolResult(LLM.ToolResult(id: "t", content: [long(second)]))]),
+        ])
+        let data = try MessagesCoder.body(for: request, streaming: false)
+        let body = String(decoding: data, as: UTF8.self)
+        #expect(body.matches(of: /"input":({.*?})/).map { String($0.1) } == [first, second, first, second])
+        let sent = try JSONDecoder().decode(JSONValue.self, from: data)["messages"]?.arrayValue?.last?["content"]?.arrayValue ?? []
+        #expect(sent.prefix(3).map { $0["text"]?.stringValue } == texts)
+        #expect(try MessagesCoder.body(for: request, streaming: false) == data, "The prompt cache needs the same bytes")
     }
 
     /// Anthropic refuses an empty signature, which would block the conversation from then on.

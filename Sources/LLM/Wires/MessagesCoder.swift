@@ -52,7 +52,7 @@ enum MessagesCoder: WireCoder {
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys // stable bytes, so the prompt cache can match
-        return try restoringExactInput(in: encoder.encode(JSONValue.object(body)), from: request)
+        return try restoringExactInput(in: encoder.encode(JSONValue.object(body)))
     }
 
     // MARK: - Settings
@@ -176,31 +176,6 @@ enum MessagesCoder: WireCoder {
                 message: "The arguments of the call to \(call.function.name) aren't a JSON object. The reply may have been cut off.",
             )
         }
-        return isPrecise(arguments) ? .string(placeholder(for: arguments)) : input
-    }
-
-    // MARK: - Exact numbers
-
-    /// Whether a call's arguments may hold a number with more digits than ``JSONValue`` keeps.
-    private static func isPrecise(_ arguments: String) -> Bool {
-        arguments.contains(/[0-9][0-9.]{15}/)
-    }
-
-    /// Stands in for such arguments until the body is written. No text in a request can be mistaken for it,
-    /// short of one that is exactly this.
-    private static func placeholder(for arguments: String) -> String {
-        "llm-exact-input:" + Data(arguments.utf8).base64EncodedString().replacing("/", with: "_")
-    }
-
-    /// Puts the arguments back as the model wrote them, so that Claude reads its own numbers.
-    private static func restoringExactInput(in body: Data, from request: LLM.Request) -> Data {
-        var body = body
-        for case let .toolCall(call) in request.messages.flatMap(\.content) where isPrecise(call.function.arguments) {
-            let arguments = call.function.arguments
-            while let range = body.range(of: Data("\"\(placeholder(for: arguments))\"".utf8)) {
-                body.replaceSubrange(range, with: Data(arguments.utf8))
-            }
-        }
-        return body
+        return isPrecise(arguments) ? placeholder(for: arguments) : input
     }
 }

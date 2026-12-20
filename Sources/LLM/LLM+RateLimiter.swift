@@ -14,7 +14,8 @@ public extension LLM {
     /// automatically when ``updateLimits(maxRequests:maxTokens:)`` is called with
     /// values parsed from provider response headers.
     ///
-    /// Limits belong to the provider: each ``LLM`` has one limiter, which all its models share. Where a provider
+    /// Limits belong to the provider: each ``LLM`` has one limiter for chat, which all its models share, and
+    /// one for embeddings. Where a provider
     /// reports a different limit for each model, the latest reply's applies.
     actor RateLimiter {
         private var requestCount = -1
