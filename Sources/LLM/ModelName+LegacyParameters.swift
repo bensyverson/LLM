@@ -20,8 +20,14 @@ extension LLM.OpenAICompatibleAPI.ModelName {
             "claude-instant", "claude-2", "claude-3",
             "claude-opus-4-0", "claude-opus-4-1", "claude-opus-4-2025", "claude-opus-4-5",
             "claude-sonnet-4-0", "claude-sonnet-4-2025", "claude-sonnet-4-5",
-            "claude-haiku-4-5",
-        ])
+            "claude-haiku-4-5", "claude-4-opus", "claude-4-sonnet",
+        ]) || isUndatedClaude4
+    }
+
+    /// Whether this is Claude 4 with no minor version, as gateways spell it: `anthropic/claude-sonnet-4`,
+    /// `claude-sonnet-4@20250514` or `anthropic/claude-sonnet-4:beta`.
+    private var isUndatedClaude4: Bool {
+        rawValue.contains(/claude-(opus|sonnet)-4($|[@:])/)
     }
 
     /// Whether this is an adaptive Claude model that doesn't think unless a request says to.
