@@ -18,6 +18,11 @@ public extension LLM {
         public var model: String
         /// The provider's id for the request, for support and logs.
         public var requestID: String?
+        /// The spoken reply, if ``Request/audio`` asked for one.
+        ///
+        /// What was said is in ``text`` too, and only that goes into ``message``. Later turns
+        /// carry the words rather than the sound.
+        public var audio: AudioClip?
         /// Anything worth knowing that didn't stop the reply, such as why the model refused.
         public var warnings: [String]
 
@@ -28,6 +33,7 @@ public extension LLM {
             usage: Usage,
             model: String,
             requestID: String? = nil,
+            audio: AudioClip? = nil,
             warnings: [String] = [],
         ) {
             self.message = message
@@ -35,6 +41,7 @@ public extension LLM {
             self.usage = usage
             self.model = model
             self.requestID = requestID
+            self.audio = audio
             self.warnings = warnings
         }
 
@@ -92,6 +99,10 @@ public extension LLM {
         case reasoning(String)
         /// More of a tool call: its id and name first, then its arguments in fragments.
         case toolCall(ToolCallDelta)
+        /// More of a spoken reply, ready to play after what came before. Its words arrive as ``text(_:phase:)``.
+        ///
+        /// Only ``AudioFormat/pcm16`` arrives piece by piece. Other formats come as one whole file.
+        case audio(Data)
         /// The complete reply. Always the last event.
         case completed(Response)
     }

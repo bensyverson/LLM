@@ -34,6 +34,7 @@ enum ChatReply {
             model: root["model"]?.stringValue ?? "",
             requestID: reply.requestID ?? root["id"]?.stringValue,
         )
+        response.audio = try clip(message["audio"], reply: reply)
         response.stopReason = stopReason(choice["finish_reason"]?.stringValue, hasCalls: !response.toolCalls.isEmpty)
         if let refusal = message["refusal"]?.stringValue, !refusal.isEmpty {
             response.stopReason = .refusal
@@ -60,6 +61,23 @@ enum ChatReply {
 
     // MARK: - Content
 
+    private static func clip(_ audio: JSONValue?, reply: HTTPReply) throws -> LLM.AudioClip? {
+        guard let encoded = audio?["data"]?.stringValue, !encoded.isEmpty else { return nil }
+        // The reply doesn't name its format, so whoever made the request fills it in.
+        return try LLM.AudioClip(
+            data: sound(encoded, reply: reply),
+            format: LLM.AudioFormat(rawValue: "unknown"),
+            transcript: audio?["transcript"]?.stringValue,
+        )
+    }
+
+    static func sound(_ encoded: String, reply: HTTPReply) throws -> Data {
+        guard let data = Data(base64Encoded: encoded) else {
+            throw LLM.APIError(kind: .malformedResponse, message: "The reply's audio can't be decoded.", requestID: reply.requestID)
+        }
+        return data
+    }
+
     private static func blocks(_ message: JSONValue) throws -> [LLM.Block] {
         var blocks: [LLM.Block] = []
         let reasoning = reasoning(in: message)
@@ -80,6 +98,11 @@ enum ChatReply {
             default:
                 blocks.append(.opaque(LLM.Opaque(wire: .chatCompletions, json: part)))
             }
+        }
+
+        // Spoken words count as text, so that later turns and other providers can read them.
+        if let words = message["audio"]?["transcript"]?.stringValue, !words.isEmpty {
+            blocks.append(.text(words))
         }
 
         for call in message["tool_calls"]?.arrayValue ?? [] {
@@ -138,10 +161,15 @@ enum ChatReply {
     private static func usage(_ usage: JSONValue?) -> LLM.Usage {
         let cached = usage?["prompt_tokens_details"]?["cached_tokens"]?.intValue ?? 0
         let written = usage?["prompt_tokens_details"]?["cache_write_tokens"]?.intValue ?? 0
-        let input = usage?["prompt_tokens"]?.intValue ?? 0
+        let output = usage?["completion_tokens"]?.intValue ?? 0
+        var input = usage?["prompt_tokens"]?.intValue ?? 0
+        // Voxtral counts audio only in the total.
+        if let audio = usage?["prompt_tokens_details"]?["audio_tokens"]?.intValue, usage?["total_tokens"]?.intValue == input + audio + output {
+            input += audio
+        }
         return LLM.Usage(
             inputTokens: max(0, input - cached - written),
-            outputTokens: usage?["completion_tokens"]?.intValue ?? 0,
+            outputTokens: output,
             cacheReadTokens: cached,
             cacheWriteTokens: written,
             reasoningTokens: usage?["completion_tokens_details"]?["reasoning_tokens"]?.intValue ?? 0,

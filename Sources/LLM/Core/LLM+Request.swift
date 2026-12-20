@@ -61,6 +61,8 @@ public extension LLM {
         public var topP: Double?
         /// Text that ends the reply when the model writes it. OpenAI's Responses API doesn't offer this.
         public var stopSequences: [String]
+        /// Asks for a spoken reply. `nil` asks for text alone. See ``Response/audio``.
+        public var audio: AudioOutput?
         /// Whether to mark the prompt for caching.
         public var caching: Caching
         /// The API format to use. `nil` picks the provider's own.
@@ -89,6 +91,7 @@ public extension LLM {
             temperature: Double? = nil,
             topP: Double? = nil,
             stopSequences: [String] = [],
+            audio: AudioOutput? = nil,
             caching: Caching = .automatic(),
             wire: Wire? = nil,
             facts: ModelFacts? = nil,
@@ -106,6 +109,7 @@ public extension LLM {
             self.temperature = temperature
             self.topP = topP
             self.stopSequences = stopSequences
+            self.audio = audio
             self.caching = caching
             self.wire = wire
             self.facts = facts
@@ -126,6 +130,7 @@ public extension LLM {
             temperature: Double? = nil,
             topP: Double? = nil,
             stopSequences: [String] = [],
+            audio: AudioOutput? = nil,
             caching: Caching = .automatic(),
             wire: Wire? = nil,
             facts: ModelFacts? = nil,
@@ -135,7 +140,7 @@ public extension LLM {
                 model: model, system: system, messages: [.user(user)], tools: tools, toolChoice: toolChoice,
                 parallelToolCalls: parallelToolCalls, effort: effort, reasoningDisplay: reasoningDisplay,
                 maxOutputTokens: maxOutputTokens, temperature: temperature, topP: topP, stopSequences: stopSequences,
-                caching: caching, wire: wire, facts: facts, extraBody: extraBody,
+                audio: audio, caching: caching, wire: wire, facts: facts, extraBody: extraBody,
             )
         }
 

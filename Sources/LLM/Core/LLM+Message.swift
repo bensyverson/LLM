@@ -32,7 +32,7 @@ public extension LLM {
             Message(role: .user, content: [.text(text)])
         }
 
-        /// A user's turn holding text, images or documents.
+        /// A user's turn holding text, images, documents or recordings.
         public static func user(_ content: [Block]) -> Message {
             Message(role: .user, content: content)
         }
@@ -47,7 +47,7 @@ public extension LLM {
     struct ToolResult: Friendly {
         /// The id of the ``OpenAICompatibleAPI/ToolCall`` this answers.
         public var id: String
-        /// What the tool returned: text, or images and documents where the model takes them.
+        /// What the tool returned: text, or images, documents and recordings where the model takes them.
         public var content: [Block]
         /// Whether the tool failed. Only Anthropic has a field for this, so say what went wrong in ``content`` too.
         public var isError: Bool

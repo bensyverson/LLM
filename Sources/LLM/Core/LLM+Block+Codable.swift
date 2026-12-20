@@ -9,11 +9,11 @@ import Foundation
 
 extension LLM.Block: Codable {
     private enum Kind: String, Codable {
-        case text, image, document, toolCall, toolResult, reasoning, opaque
+        case text, image, document, audio, toolCall, toolResult, reasoning, opaque
     }
 
     private enum CodingKeys: String, CodingKey {
-        case type, text, phase, data, mediaType, title, toolCall, toolResult, replay, opaque
+        case type, text, phase, data, mediaType, title, format, toolCall, toolResult, replay, opaque
     }
 
     public init(from decoder: Decoder) throws {
@@ -34,6 +34,11 @@ extension LLM.Block: Codable {
                 data: container.decode(Data.self, forKey: .data),
                 mediaType: container.decode(String.self, forKey: .mediaType),
                 title: container.decodeIfPresent(String.self, forKey: .title),
+            )
+        case .audio:
+            self = try .audio(
+                data: container.decode(Data.self, forKey: .data),
+                format: container.decode(LLM.AudioFormat.self, forKey: .format),
             )
         case .toolCall:
             self = try .toolCall(container.decode(LLM.OpenAICompatibleAPI.ToolCall.self, forKey: .toolCall))
@@ -65,6 +70,10 @@ extension LLM.Block: Codable {
             try container.encode(data, forKey: .data)
             try container.encode(mediaType, forKey: .mediaType)
             try container.encodeIfPresent(title, forKey: .title)
+        case let .audio(data, format):
+            try container.encode(Kind.audio, forKey: .type)
+            try container.encode(data, forKey: .data)
+            try container.encode(format, forKey: .format)
         case let .toolCall(call):
             try container.encode(Kind.toolCall, forKey: .type)
             try container.encode(call, forKey: .toolCall)

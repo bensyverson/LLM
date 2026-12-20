@@ -14,6 +14,8 @@ public extension LLM {
         case image(data: Data, mediaType: String)
         /// A document, usually a PDF.
         case document(data: Data, mediaType: String, title: String?)
+        /// A recording. Most providers take WAV and MP3, and Anthropic takes none.
+        case audio(data: Data, format: AudioFormat)
         /// The model's request to run a tool.
         case toolCall(OpenAICompatibleAPI.ToolCall)
         /// The answer to a tool call.

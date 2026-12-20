@@ -16,6 +16,9 @@ enum ResponsesCoder: WireCoder {
         guard request.stopSequences.isEmpty else {
             throw LLM.APIError(kind: .unsupported, message: "OpenAI's Responses API doesn't accept stop sequences.")
         }
+        guard request.audio == nil else {
+            throw LLM.APIError(kind: .unsupported, message: "OpenAI's Responses API can't answer in audio. Use Chat Completions.")
+        }
 
         var body: [String: JSONValue] = [
             "model": .string(request.model.rawValue),
@@ -96,7 +99,7 @@ enum ResponsesCoder: WireCoder {
 
         for block in message.content {
             switch block {
-            case .text, .image, .document:
+            case .text, .image, .document, .audio:
                 var next: LLM.Phase?
                 if case let .text(_, label) = block, message.role == .assistant {
                     next = label
@@ -150,6 +153,11 @@ enum ResponsesCoder: WireCoder {
                 "type": .string("input_file"),
                 "filename": .string(title ?? "document.pdf"),
                 "file_data": .string(dataURI(data, mediaType)),
+            ])
+        case let .audio(data, format):
+            .object([
+                "type": .string("input_audio"),
+                "audio_url": .string(dataURI(data, "audio/\(format == .mp3 ? "mpeg" : format.rawValue)")),
             ])
         default:
             nil

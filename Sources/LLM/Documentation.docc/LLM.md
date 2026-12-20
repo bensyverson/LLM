@@ -24,6 +24,7 @@ management so you can focus on building your application.
 - **Tool calling** with a unified interface across OpenAI and Anthropic formats
 - **Conversation management** that tracks message history and handles assistant replies
 - **Multimodal** support for images and PDFs with automatic provider-specific encoding, resizing, and non-vision fallback
+- **Audio** clips in and out, with spoken replies that can play as they arrive
 
 ## Topics
 

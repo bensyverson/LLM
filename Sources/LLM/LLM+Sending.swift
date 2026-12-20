@@ -41,7 +41,11 @@ extension LLM {
         }
 
         var stream = Coder.Stream(reply: reply)
-        for try await event in OpenAICompatibleAPI.SSEParser(lines: lines) {
+        for try await event in OpenAICompatibleAPI.SSEParser(lines: lines, includesDone: true) {
+            if event.data == "[DONE]" {
+                stream.receiveDone()
+                break
+            }
             for delta in try stream.receive(event.data) {
                 onEvent(delta)
             }

@@ -20,6 +20,9 @@ extension LLM.Request {
             let list = others.isEmpty ? last.rawValue : "\(others) or \(last.rawValue)"
             throw unsupported("accepts effort \(list), not \(effort.rawValue)")
         }
+        if audio != nil, facts.audioOutput == false {
+            throw unsupported("can't answer in audio")
+        }
         for block in messages.flatMap(\.content) {
             try check(block, against: facts)
         }
@@ -41,11 +44,12 @@ extension LLM.Request {
         switch block {
         case .image where facts.imageInput == false: throw unsupported("doesn't accept images")
         case .document where facts.pdfInput == false: throw unsupported("doesn't accept documents")
+        case .audio where facts.audioInput == false: throw unsupported("doesn't accept audio")
         case let .toolResult(result):
             for block in result.content {
                 try check(block, against: facts)
             }
-        case .text, .image, .document, .toolCall, .reasoning, .opaque: break
+        case .text, .image, .document, .audio, .toolCall, .reasoning, .opaque: break
         }
     }
 

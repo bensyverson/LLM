@@ -133,6 +133,7 @@ struct ResponsesDecodingTests {
                 if let name = delta.name {
                     names[delta.index] = name
                 }
+            case .audio: Issue.record("These replies have no audio")
             case .completed: Issue.record("The collector leaves completion to its caller")
             }
         }

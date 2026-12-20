@@ -68,7 +68,7 @@ struct PublicLiveTests {
                 switch event {
                 case let .text(delta, _): text += delta; kinds.append("text")
                 case let .reasoning(delta): thoughts += delta; kinds.append("reasoning")
-                case .toolCall: break
+                case .toolCall, .audio: break
                 case let .completed(response): completed = response
                 }
             }

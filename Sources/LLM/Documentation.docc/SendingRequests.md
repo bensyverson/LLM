@@ -85,7 +85,7 @@ for try await event in llm.stream(request) {
     switch event {
     case let .reasoning(delta): print(delta, terminator: "")
     case let .text(delta, _): print(delta, terminator: "")
-    case .toolCall: break
+    case .toolCall, .audio: break
     case let .completed(response): print("\n\(response.usage.outputTokens) tokens")
     }
 }
@@ -152,12 +152,50 @@ let message = LLM.Message.user([
 
 Images are sent at full size. Resize large ones once, before you add them, so that the history never changes.
 
+### Audio
+
+Put a recording in a user's turn. WAV and MP3 work with every provider that takes audio:
+
+```swift
+let heard = try await llm.send(.init(model: "gpt-6.3-astra", messages: [
+    .user([.audio(data: recording, format: .wav), .text("What is being asked here?")]),
+]))
+```
+
+For a spoken reply, name a voice and a format:
+
+```swift
+let llm = LLM(provider: .openAI(apiKey: "sk-..."))
+var request = LLM.Request(model: "gpt-audio-1.5", user: "Good morning!")
+request.audio = .init(voice: "alloy", format: .wav)
+
+let reply = try await llm.send(request)
+play(reply.audio?.data)
+print(reply.text ?? "")  // what was said
+request.messages.append(reply.message)
+```
+
+The reply's message holds the words rather than the sound, so any model can continue the conversation.
+
+To start playing before the reply is finished, ask for ``LLM/LLM/AudioFormat/pcm16`` and read the
+``LLM/LLM/Event/audio(_:)`` events. These are bare samples without a header, which you schedule yourself, for example
+with `AVAudioPlayerNode`. Other formats arrive whole, so they have to be finished within the timeout.
+
+| Provider | Takes recordings | Speaks |
+|---|---|---|
+| `.openAI` | Audio models such as `gpt-audio-1.5`, and some others such as `gpt-6.3-astra` | Audio models |
+| `.openRouter` | Models that list audio, but not in tool results | Audio models, as `pcm16` only |
+| `.mistral` | Yes | |
+| `.anthropic` | | |
+
+OpenAI's audio models refuse a conversation that has audio in neither direction.
+
 ### Providers and formats
 
 | Provider | API format |
 |---|---|
 | `.anthropic` | Messages |
-| `.openAI` | Responses |
+| `.openAI` | Responses, or Chat Completions for audio models and spoken replies |
 | `.openRouter`, `.mistral` | Chat Completions |
 | `.lmStudio`, `.localhost`, `.other` | Chat Completions |
 
@@ -196,6 +234,8 @@ The library never retries by itself. A model that declines to answer isn't an er
 - ``LLM/LLM/Block``
 - ``LLM/LLM/ToolResult``
 - ``LLM/LLM/Effort``
+- ``LLM/LLM/AudioOutput``
+- ``LLM/LLM/AudioFormat``
 - ``LLM/LLM/Wire``
 - ``LLM/LLM/Opaque``
 
@@ -210,6 +250,7 @@ The library never retries by itself. A model that declines to answer isn't an er
 
 - ``LLM/LLM/Response``
 - ``LLM/LLM/Event``
+- ``LLM/LLM/AudioClip``
 - ``LLM/LLM/Usage``
 - ``LLM/LLM/StopReason``
 - ``LLM/LLM/Phase``

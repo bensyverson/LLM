@@ -14,6 +14,7 @@ enum MessagesCoder: WireCoder {
     static let headers = ["anthropic-version": "2023-06-01"]
 
     static func body(for request: LLM.Request, streaming: Bool) throws -> Data {
+        guard request.audio == nil else { throw noAudio }
         var body: [String: JSONValue] = try [
             "model": .string(request.model.rawValue),
             // Required by the API, unlike everywhere else.
@@ -116,6 +117,8 @@ enum MessagesCoder: WireCoder {
             var document: [String: JSONValue] = ["type": .string("document"), "source": source(data, mediaType)]
             document["title"] = title.map(JSONValue.string)
             return .object(document)
+        case .audio:
+            throw noAudio
         case let .toolCall(call):
             return try .object([
                 "type": .string("tool_use"),
@@ -138,6 +141,10 @@ enum MessagesCoder: WireCoder {
         case let .opaque(opaque):
             return opaque.wire == .messages ? opaque.json : nil
         }
+    }
+
+    private static var noAudio: LLM.APIError {
+        LLM.APIError(kind: .unsupported, message: "Anthropic's Messages API doesn't offer audio.")
     }
 
     private static func source(_ data: Data, _ mediaType: String) -> JSONValue {

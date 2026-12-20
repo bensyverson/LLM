@@ -20,11 +20,16 @@ struct ChatStream: ReplyStream {
     private var finishReason: JSONValue?
     /// Text that arrives as a string under its own name: reasoning and refusals.
     private var texts: [String: String] = [:]
+    private var sound = Data()
+    private var transcript = ""
     private var details: [JSONValue] = []
     private var parts: [JSONValue] = []
     private var calls: [Call] = []
     private var thoughts = ThoughtSeparator()
     private var warnings: [String] = []
+
+    /// Whether the server said the stream is over, rather than just stopping.
+    private var isDone = false
 
     private(set) var response: LLM.Response?
 
@@ -35,7 +40,11 @@ struct ChatStream: ReplyStream {
     mutating func receive(_ payload: String) throws -> [LLM.Event] {
         var events: [LLM.Event] = []
         // OpenRouter sometimes bundles several chunks into one event.
-        for line in payload.split(separator: "\n") where line != "[DONE]" {
+        for line in payload.split(separator: "\n") {
+            if line == "[DONE]" {
+                receiveDone()
+                continue
+            }
             guard let chunk = try? JSONDecoder().decode(JSONValue.self, from: Data(line.utf8)) else {
                 let warning = "Part of the streamed response was skipped: unrecognized chunk."
                 if !warnings.contains(warning) {
@@ -48,11 +57,18 @@ struct ChatStream: ReplyStream {
         return events
     }
 
+    mutating func receiveDone() {
+        isDone = true
+    }
+
     /// Usage can follow the last delta, so the reply is complete only once the stream has ended.
     mutating func close() throws {
-        guard let finishReason else { return }
+        // With audio on, OpenAI never gives a reason, even for a tool call.
+        let hasContent = !parts.isEmpty || !calls.isEmpty || !sound.isEmpty || !transcript.isEmpty
+        guard let finishReason = finishReason ?? (isDone && hasContent ? .string("stop") : nil) else { return }
         var message: [String: JSONValue] = texts.mapValues(JSONValue.string)
         message["content"] = .array(parts)
+        message["audio"] = .object(["data": .string(sound.base64EncodedString()), "transcript": .string(transcript)])
         message["reasoning_details"] = .array(details)
         message["tool_calls"] = .array(calls.map { call in
             .object([
@@ -104,6 +120,15 @@ struct ChatStream: ReplyStream {
         }
         for part in delta["content"]?.arrayValue ?? [] {
             events += add(part: part)
+        }
+        if let words = delta["audio"]?["transcript"]?.stringValue, !words.isEmpty {
+            transcript += words
+            events.append(.text(words))
+        }
+        if let encoded = delta["audio"]?["data"]?.stringValue, !encoded.isEmpty {
+            let piece = try ChatReply.sound(encoded, reply: reply)
+            sound += piece
+            events.append(.audio(piece))
         }
         for call in delta["tool_calls"]?.arrayValue ?? [] {
             try events.append(.toolCall(add(call: call)))

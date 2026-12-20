@@ -24,17 +24,21 @@ public extension LLM.OpenAICompatibleAPI {
         public typealias Element = SSEEvent
 
         let lines: Lines
+        /// Whether the `[DONE]` that ends OpenAI-style streams is an event too. If not, the sequence just ends.
+        var includesDone = false
 
         public func makeAsyncIterator() -> AsyncIterator {
-            AsyncIterator(lines: lines.makeAsyncIterator())
+            AsyncIterator(lines: lines.makeAsyncIterator(), includesDone: includesDone)
         }
 
         public struct AsyncIterator: AsyncIteratorProtocol {
             var linesIterator: Lines.AsyncIterator
+            let includesDone: Bool
             var finished = false
 
-            init(lines: Lines.AsyncIterator) {
+            init(lines: Lines.AsyncIterator, includesDone: Bool = false) {
                 linesIterator = lines
+                self.includesDone = includesDone
             }
 
             public mutating func next() async throws -> SSEEvent? {
@@ -58,7 +62,7 @@ public extension LLM.OpenAICompatibleAPI {
                         // [DONE] signals end of stream (OpenAI convention)
                         if data == "[DONE]" {
                             finished = true
-                            return nil
+                            return includesDone ? SSEEvent(event: nil, data: data) : nil
                         }
 
                         let event = SSEEvent(event: currentEvent, data: data)
@@ -75,7 +79,7 @@ public extension LLM.OpenAICompatibleAPI {
                             dataLines = []
                             if data == "[DONE]" {
                                 finished = true
-                                return nil
+                                return includesDone ? SSEEvent(event: nil, data: data) : nil
                             }
                             let event = SSEEvent(event: currentEvent, data: data)
                             currentEvent = String(line.dropFirst(6)).trimmingCharacters(in: CharacterSet.whitespaces)
@@ -94,7 +98,7 @@ public extension LLM.OpenAICompatibleAPI {
                     let data = dataLines.joined(separator: "\n")
                     if data == "[DONE]" {
                         finished = true
-                        return nil
+                        return includesDone ? SSEEvent(event: nil, data: data) : nil
                     }
                     finished = true
                     return SSEEvent(event: currentEvent, data: data)

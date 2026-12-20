@@ -21,7 +21,18 @@ extension ChatCompletionsCoder {
         try ChatReply.response(from: data, reply: reply)
     }
 
+    /// OpenAI streams audio only as bare samples. OpenRouter gives audio only in a stream.
+    static func canStream(_ request: LLM.Request) -> Bool {
+        dialect == .openRouter || request.audio == nil || request.audio?.format == .pcm16
+    }
+
     static func body(for request: LLM.Request, streaming: Bool) throws -> Data {
+        if dialect == .openRouter, request.messages.flatMap(\.content).contains(where: holdsAudioResult) {
+            throw LLM.APIError(
+                kind: .unsupported,
+                message: "OpenRouter drops audio from tool results. Put the recording in a user's turn instead.",
+            )
+        }
         let caching = cacheControl(request)
         var messages: [JSONValue] = []
         if let system = request.system, !system.isEmpty {
@@ -51,6 +62,10 @@ extension ChatCompletionsCoder {
         body["top_p"] = request.topP.map(JSONValue.number)
         if !request.stopSequences.isEmpty {
             body["stop"] = .array(request.stopSequences.map(JSONValue.string))
+        }
+        if let audio = request.audio {
+            body["modalities"] = .array([.string("text"), .string("audio")])
+            body["audio"] = .object(["voice": .string(audio.voice), "format": .string(audio.format.rawValue)])
         }
         if streaming {
             body["stream"] = .bool(true)
@@ -88,6 +103,17 @@ extension ChatCompletionsCoder {
         case .required: .string("required")
         case .none: .string("none")
         case let .tool(name): .object(["type": .string("function"), "function": .object(["name": .string(name)])])
+        }
+    }
+
+    private static func holdsAudioResult(_ block: LLM.Block) -> Bool {
+        guard case let .toolResult(result) = block else { return false }
+        return result.content.contains { block in
+            if case .audio = block {
+                true
+            } else {
+                false
+            }
         }
     }
 
@@ -188,6 +214,11 @@ extension ChatCompletionsCoder {
                 return .object(["type": .string("document_url"), "document_url": dataURI(data, mediaType), "document_name": name])
             }
             return .object(["type": .string("file"), "file": .object(["filename": name, "file_data": dataURI(data, mediaType)])])
+        case let .audio(data, format):
+            return .object([
+                "type": .string("input_audio"),
+                "input_audio": .object(["data": .string(data.base64EncodedString()), "format": .string(format.rawValue)]),
+            ])
         case let .opaque(opaque):
             return opaque.wire == .chatCompletions ? opaque.json : nil
         case .toolCall, .toolResult, .reasoning:

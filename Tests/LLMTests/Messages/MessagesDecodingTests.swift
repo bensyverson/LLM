@@ -117,6 +117,7 @@ struct MessagesDecodingTests {
                 arguments += delta.argumentsFragment
                 names += [delta.name].compactMap(\.self)
                 ids += [delta.id].compactMap(\.self)
+            case .audio: Issue.record("These replies have no audio")
             case .completed: Issue.record("The collector leaves completion to its caller")
             }
         }

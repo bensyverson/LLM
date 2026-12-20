@@ -15,6 +15,9 @@ protocol WireCoder {
     /// Headers the format needs, whichever provider serves it.
     static var headers: [String: String] { get }
 
+    /// Whether the reply can be streamed, as it is unless the API won't.
+    static func canStream(_ request: LLM.Request) -> Bool
+
     /// The exact bytes to post.
     static func body(for request: LLM.Request, streaming: Bool) throws -> Data
 
@@ -35,6 +38,9 @@ protocol ReplyStream {
     /// - Throws: ``LLM/APIError`` if the event reports that the reply failed.
     mutating func receive(_ payload: String) throws -> [LLM.Event]
 
+    /// Takes the marker some servers end a stream with, which tells a finished one from one that broke off.
+    mutating func receiveDone()
+
     /// Called when the stream ends without having completed the reply. Formats with no final
     /// event complete it here, if enough of it arrived.
     mutating func close() throws
@@ -44,9 +50,15 @@ extension WireCoder {
     static var headers: [String: String] {
         [:]
     }
+
+    static func canStream(_: LLM.Request) -> Bool {
+        true
+    }
 }
 
 extension ReplyStream {
+    mutating func receiveDone() {}
+
     mutating func close() throws {}
 }
 

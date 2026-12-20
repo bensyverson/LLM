@@ -56,6 +56,19 @@ struct PublicSurfaceTests {
         #expect(LLM.Effort(rawValue: "turbo").rawValue == "turbo")
     }
 
+    @Test func `audio can be asked for, sent and read`() throws {
+        let output = LLM.AudioOutput(voice: "alloy", format: .wav)
+        var request = LLM.Request(model: "m", messages: [.user([.audio(data: Data([1]), format: .mp3)])], audio: output)
+        #expect(LLM.Request(model: "m", user: "Hi", audio: output).audio == output)
+        request.audio = nil
+        let clip = LLM.AudioClip(data: Data([1]), format: LLM.AudioFormat(rawValue: "flac"), transcript: "Hi")
+        let response = LLM.Response(
+            message: .user("Hi"), stopReason: .endTurn, usage: LLM.Usage(), model: "m", audio: clip,
+        )
+        #expect(response.audio?.transcript == "Hi")
+        #expect(try JSONDecoder().decode(LLM.Response.self, from: JSONEncoder().encode(response)) == response)
+    }
+
     @Test func `facts can be written and corrected by hand`() throws {
         var info = LLM.ModelInfo(
             id: "m", displayName: "M",
@@ -83,6 +96,7 @@ struct PublicSurfaceTests {
             switch event {
             case let .text(delta, phase): _ = (delta, phase)
             case let .reasoning(delta): _ = delta
+            case let .audio(sound): _ = sound.count
             case let .toolCall(delta): _ = delta.argumentsFragment
             case let .completed(response): _ = response
             }

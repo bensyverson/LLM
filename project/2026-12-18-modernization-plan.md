@@ -1,6 +1,6 @@
 # LLM modernization plan
 
-Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 5 are done and accepted (2026-12-20). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
+Drafted 2026-12-18 by a Fable planning agent, then checked against the code and corrected. **Status: Phases 0 to 5 and 7 are done and accepted (2026-12-20). See section 16 for what is next.** Evidence is in [the findings](2026-12-18-modernization-findings.md). Path prefixes: `S/` = `Sources/LLM/`, `T/` = `Tests/LLMTests/`, `O/` = `Sources/Operator/` in the Operator repository.
 
 ## 1. Verdict on the hypothesis
 
@@ -472,6 +472,21 @@ Found while implementing Phase 5:
 - `audioInput` and `audioOutput` are reported but not checked until Phase 7 adds audio to requests.
 - Live check: `swift test --filter 'PublicLiveTests.*catalog'` with the settings from section 16. Passed on all six models.
 
+Found while implementing Phase 7 (before Phase 6, as agreed). These replace section 9 where they differ:
+
+- **Streamed audio is in**, as `Event.audio(Data)`. The plan left it out, but OpenRouter speaks only in a stream, so the reader was needed anyway. Adding the event case later would break callers who switch over every event.
+- `pcm16` is streamed. OpenAI refuses to stream WAV and MP3, so those requests wait for the whole reply, and the timeout covers all of it.
+- **OpenAI's audio streams never give a finish reason**, not even for a tool call or a cut-off reply. `[DONE]` now completes a stream that has content, and a clip that used its whole token limit is reported as `.maxTokens`.
+- **Which OpenAI API depends on the model.** Spoken replies and models with `audio` in their name go to Chat Completions. Other models go to Responses, where gpt-6.3-astra takes clips (as `audio_url`, also in tool results). gpt-audio-1.5 isn't on Responses, and gpt-6-luna takes no audio on either.
+- The history keeps a spoken reply as its transcript, in a text block. Observed to be enough for a second turn.
+- **OpenRouter drops audio from tool results** without a word (seen with Gemini), so that is an error before sending. gpt-audio-1.5 refuses it and Mistral takes it.
+- Every Mistral model tried hears audio, though the catalog denies it for mistral-5-flash and mistral-large-2512. Its `audioInput` is therefore `true` or unknown, never `false` (owner agreed to change the Phase 5 test).
+- Voxtral's `prompt_tokens` leaves out the audio, which is added back from the total.
+- The local server answers in text when asked to speak, which is now a warning on the reply.
+- gpt-audio-1.5 declines to read out some harmless lines, such as "The code word is marmalade". Counting to three works.
+- The live image check is unreliable on mistral-5-flash: it named the wrong colour in 3 of 10 identical requests, with the same bytes Phase 5 sent.
+- Live check: `swift test --filter AudioLive` with the keys exported. Passed on gpt-audio-1.5, gpt-6.3-astra, Gemini 3.8 Flash and gpt-audio through OpenRouter, mistral-5-flash and Voxtral Small.
+
 ## 15. Handoff notes
 
 Context from the planning session that is not stated elsewhere:
@@ -496,13 +511,13 @@ The first line is verbatim. The other two show the shapes: the visible answer st
 
 To reproduce the bug through the library, stream "What is 17*23?" with `.mistral` and `modelType: .flagship`: no text arrives and there is no error. `streamChat` is actor-isolated, so call it with `await`.
 
-## 16. After Phase 5
+## 16. After Phase 7
 
-Phases 0 to 5 are committed on the local branch `llm-modernization`, not pushed. The new API is public: `LLM+Send.swift`, `Core/`, and the guide `SendingRequests.md`.
+Phases 0 to 5 and 7 are committed on the local branch `llm-modernization`, not pushed. The owner allows commits to this branch without asking (2026-12-20); pushing still needs asking. The new API is public: `LLM+Send.swift`, `Core/`, and the guide `SendingRequests.md`.
 
 ### Next
 
-Phases 6 (decisions) and 7 (audio) don't depend on each other. Phase 8 is deprecations. The owner agreed to audio first (2026-12-20).
+Phase 6 (decisions), then Phase 8 (deprecations).
 
 ### Checks
 

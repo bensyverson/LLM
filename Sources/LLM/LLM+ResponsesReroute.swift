@@ -44,7 +44,7 @@ extension LLM {
                 case let .text(delta, _): continuation.yield(.textDelta(delta))
                 case let .reasoning(delta): continuation.yield(.thinkingDelta(delta))
                 case let .toolCall(delta): continuation.yield(.toolCallDelta(delta))
-                case .completed: break
+                case .audio, .completed: break
                 }
             }
             return (OpenAICompatibleAPI.ChatCompletionResponse(response, text: response.text), response.warnings)

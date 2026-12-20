@@ -101,7 +101,8 @@ enum CatalogFormat {
         }
         // PDFs aren't mentioned, and work even on models without vision.
         facts.imageInput = capabilities?["vision"]?.boolValue
-        facts.audioInput = capabilities?["audio"]?.boolValue
+        // The list denies audio to models that hear it, so only a yes means anything.
+        facts.audioInput = capabilities?["audio"] == .bool(true) ? true : nil
         facts.tools = capabilities?["function_calling"]?.boolValue
         facts.contextWindow = entry["max_context_length"]?.intValue
         return facts

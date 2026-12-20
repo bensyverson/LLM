@@ -40,7 +40,7 @@ struct CatalogReadingTests {
         #expect(models["mistral-5-flash"] == LLM.ModelInfo(
             id: "mistral-5-flash", displayName: "mistral-5-flash",
             facts: LLM.ModelFacts(
-                efforts: [.low, .high, .max], imageInput: true, audioInput: false, tools: true, contextWindow: 1_048_576,
+                efforts: [.low, .high, .max], imageInput: true, tools: true, contextWindow: 1_048_576,
             ),
             isDeprecated: false,
         ))
@@ -49,6 +49,11 @@ struct CatalogReadingTests {
         #expect(models["codestral-2508"]?.facts.imageInput == false)
         #expect(models["codestral-2508"]?.facts.pdfInput == nil, "It reads PDFs, though the list doesn't say so")
         #expect(models["voxtral-small-2507"]?.facts.audioInput == true)
+        #expect(models["mistral-large-2512"]?.facts.audioInput == nil, "It hears audio, though the list denies it")
+
+        let clip = LLM.Message.user([.audio(data: Data([1]), format: .wav)])
+        let request = LLM.Request(model: "mistral-5-flash", messages: [clip], facts: models["mistral-5-flash"]?.facts)
+        #expect(try !LLM.body(for: request, provider: .mistral(apiKey: "k")).isEmpty)
         #expect(models["voxtral-mini-2602"]?.isDeprecated == true)
     }
 

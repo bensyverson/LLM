@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probe live provider behaviour that LLM's request shaping depends on.
 
-Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages|chat|media|catalog|understated ...]
+Usage: scripts/probe-providers.py [--save] [reasoning|openai|audio|anthropic|openrouter|mistral|streams|responses|messages|chat|media|catalog|understated|clips ...]
 
 --save also writes each successful raw response to Tests/LLMTests/Fixtures/recorded,
 for use as a test fixture. Only response bodies are saved, never headers or keys.
@@ -14,6 +14,7 @@ of a replayed tool input matters to the thinking blocks that follow it.
 `catalog` records a few entries of each provider's model list (free).
 `understated` tries things those lists leave out, since a fact read from a list mustn't
 refuse a request that works.
+`clips` records audio replies, whole and streamed, then sends a clip to each API that may take one.
 
 Models run in parallel, at most 8 at a time; each model's probes run in order.
 
@@ -479,6 +480,49 @@ def media(model):
                lambda b: repr(b["choices"][0]["message"]["content"])[:150], keep=False)
 
 
+def clips(_):
+    """Which audio each API gives and takes. Records one spoken reply whole and one streamed."""
+    import base64
+    h = {"authorization": "Bearer " + KEYS["OPENAI_API_KEY"], "content-type": "application/json"}
+    chat_url = "https://api.openai.com/v1/chat/completions"
+    ask = {"model": "gpt-audio-1.5", "modalities": ["text", "audio"],
+           "messages": [{"role": "user", "content": "Count from one to three."}]}
+    spoken = {}
+    for name, fmt, extra in [("whole.json", "wav", {}), ("mp3", "mp3", {}),
+                             ("stream.txt", "pcm16", {"stream": True, "stream_options": {"include_usage": True}})]:
+        body = {**ask, "audio": {"voice": "alloy", "format": fmt}, **extra}
+        with urllib.request.urlopen(urllib.request.Request(chat_url, json.dumps(body).encode(), h), timeout=90) as r:
+            raw = r.read()
+        if extra:
+            emit(f"streamed: finish_reason given={b'finish_reason\":\"' in raw}")
+        else:
+            reply = json.loads(raw)["choices"][0]["message"]["audio"]
+            spoken[fmt] = reply["data"]
+            emit(f"{fmt}: said {reply['transcript']!r}")
+        if name != "mp3":
+            save("audio_gpt-audio-1.5_" + name, raw)
+
+    question = "Which numbers are spoken in the recording? Only list them."
+    call = {"id": "abcdefghi", "name": "f", "arguments": "{}"}
+    chat_part = lambda f: {"type": "input_audio", "input_audio": {"data": spoken[f], "format": f}}
+    resp_part = lambda f: {"type": "input_audio", "audio_url": f"data:audio/{'mpeg' if f == 'mp3' else f};base64,{spoken[f]}"}
+    for model in ["gpt-audio-1.5", "google/gemini-3.8-flash", "mistral-5-flash", "voxtral-small-latest", "mistral-large-2512"]:
+        url, hh, _ = (chat_url, h, None) if model.startswith("gpt") else chat_endpoint(model)
+        tool = [{"type": "function", "function": {"name": "f", "description": "Play a recording.", "parameters": {"type": "object", "properties": {}}}}]
+        for name, msgs in [("user turn", [{"role": "user", "content": [chat_part("mp3"), {"type": "text", "text": question}]}]),
+                           ("tool result", [{"role": "user", "content": "Call f. " + question},
+                                            {"role": "assistant", "content": None, "tool_calls": [{"id": call["id"], "type": "function", "function": {"name": "f", "arguments": "{}"}}]},
+                                            {"role": "tool", "tool_call_id": call["id"], "content": [chat_part("wav")]}])]:
+            report(f"audio in {model} {name}", *post(url, hh, {"model": model, "messages": msgs, **({"tools": tool} if len(msgs) > 1 else {})}),
+                   lambda b: str(b["choices"][0]["message"]["content"])[-110:] + " " + str({k: v for k, v in b["usage"].items() if k.endswith("tokens")}), keep=False)
+    for name, items in [("user turn", [{"role": "user", "content": [resp_part("mp3"), {"type": "input_text", "text": question}]}]),
+                        ("tool result", [{"role": "user", "content": "Call f. " + question},
+                                         {"type": "function_call", "call_id": call["id"], "name": "f", "arguments": "{}"},
+                                         {"type": "function_call_output", "call_id": call["id"], "output": [resp_part("wav")]}])]:
+        report(f"audio in gpt-6.3-astra {name}", *post("https://api.openai.com/v1/responses", h, {"model": "gpt-6.3-astra", "input": items}),
+               lambda b: str([c.get("text") for i in b["output"] for c in i.get("content") or []]), keep=False)
+
+
 CATALOGS = {
     "anthropic": ("https://api.anthropic.com/v1/models?limit=1000", lambda: {"x-api-key": KEYS["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01"},
                   ["claude-opus-5-5", "claude-haiku-5-5", "claude-sonnet-4-6", "claude-opus-4-5-20251101", "claude-haiku-4-5-20251001"]),
@@ -533,6 +577,7 @@ PROBES = {
     "responses": (responses, ["gpt-5.5", "gpt-6.3-astra"]),
     "chat": (chat, ["google/gemini-4-argon", "anthropic/claude-sonnet-5.5", "mistral-5-flash", "qwen4-35b-a3b"]),
     "media": (media, ["qwen4-35b-a3b", "google/gemini-4-argon", "mistral-5-flash"]),
+    "clips": (clips, ["all"]),
     "catalog": (catalog, list(CATALOGS)),
     "understated": (understated, ["qwen4-35b-a3b", "google/gemini-4-argon", "anthropic/claude-sonnet-5.5",
                                   "mistralai/mistral-small-24b-instruct-2501"]),

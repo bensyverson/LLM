@@ -13,7 +13,7 @@ import Foundation
 public extension LLM {
     /// Sends a request and returns the complete reply.
     ///
-    /// The reply is streamed behind the scenes, so it can take as long as it needs: the timeout
+    /// The reply is streamed behind the scenes, apart from spoken replies in some formats, so it can take as long as it needs: the timeout
     /// given to ``init(provider:chatLimiter:embeddingLimiter:timeout:)`` only limits how long
     /// the provider may go without sending anything.
     ///
@@ -38,7 +38,7 @@ public extension LLM {
     ///     switch event {
     ///     case let .reasoning(delta): showThinking(delta)
     ///     case let .text(delta, _): show(delta)
-    ///     case .toolCall: break
+    ///     case .toolCall, .audio: break
     ///     case let .completed(response): history.append(response.message)
     ///     }
     /// }
@@ -76,7 +76,18 @@ extension LLM {
         try await reportingFailures {
             try request.checkFacts()
             try await chatRateLimiter.acquire(tokens: request.estimatedTokens)
-            return try await stream(request, through: provider.coder(for: request), onEvent: onEvent)
+            let coder = provider.coder(for: request)
+            var response: Response
+            if coder.canStream(request) {
+                response = try await stream(request, through: coder, onEvent: onEvent)
+            } else {
+                response = try await send(request, through: coder)
+                response.replay(to: onEvent)
+            }
+            if let audio = request.audio {
+                response.settleAudio(audio, limit: request.maxOutputTokens)
+            }
+            return response
         }
     }
 
@@ -101,7 +112,7 @@ extension LLM {
 extension LLM.Provider {
     /// The format a request goes out in: the one it names, or else the provider's own.
     func coder(for request: LLM.Request) -> any WireCoder.Type {
-        switch request.wire ?? defaultWire {
+        switch request.wire ?? defaultWire(for: request) {
         case .messages: MessagesCoder.self
         case .responses: ResponsesCoder.self
         case .chatCompletions:
@@ -114,11 +125,45 @@ extension LLM.Provider {
         }
     }
 
-    private var defaultWire: LLM.Wire {
+    private func defaultWire(for request: LLM.Request) -> LLM.Wire {
         switch self {
         case .anthropic: .messages
-        case .openAI: .responses
+        // Spoken replies, and the models made for them, are only on the older API. Current
+        // models that can hear take recordings only on the newer one.
+        case .openAI: request.audio != nil || request.model.rawValue.contains("audio") ? .chatCompletions : .responses
         case .openRouter, .mistral, .lmStudio, .localhost, .other: .chatCompletions
+        }
+    }
+}
+
+private extension LLM.Response {
+    /// Passes on a reply that arrived whole as the events a stream would have given.
+    func replay(to onEvent: (LLM.Event) -> Void) {
+        if let reasoning {
+            onEvent(.reasoning(reasoning))
+        }
+        for case let .text(text, phase) in message.content {
+            onEvent(.text(text, phase: phase))
+        }
+        for (index, call) in toolCalls.enumerated() {
+            onEvent(.toolCall(LLM.ToolCallDelta(
+                index: index, id: call.id, name: call.function.name, argumentsFragment: call.function.arguments,
+            )))
+        }
+        if let audio {
+            onEvent(.audio(audio.data))
+        }
+    }
+
+    /// Fills in what a spoken reply leaves out.
+    mutating func settleAudio(_ requested: LLM.AudioOutput, limit: Int?) {
+        audio?.format = requested.format
+        if audio == nil, stopReason == .endTurn {
+            warnings.append("The reply has no audio, though the request asked for it.")
+        }
+        // Streams with audio never say why they ended.
+        if audio != nil, stopReason == .endTurn, let limit, usage.outputTokens >= limit {
+            stopReason = .maxTokens
         }
     }
 }
@@ -131,7 +176,7 @@ private extension LLM.Request {
             case let .text(text, _), let .reasoning(text, _): text.count
             case let .toolCall(call): call.function.arguments.count
             case let .toolResult(result): result.content.map(length).reduce(0, +)
-            case .image, .document, .opaque: 0
+            case .image, .document, .audio, .opaque: 0
             }
         }
         return ((system?.count ?? 0) + messages.flatMap(\.content).map(length).reduce(0, +)) / 2
