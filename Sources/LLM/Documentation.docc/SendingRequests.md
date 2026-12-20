@@ -57,7 +57,7 @@ Pass the facts along, and a request that the model can't take fails before it is
 
 ```swift
 let request = LLM.Request(model: info.id, user: "Hello!", effort: .medium, facts: info.facts)
-try await llm.send(request)  // "mistral-5-flash accepts effort low, high or max, not medium."
+_ = try await llm.send(request)  // "mistral-5-flash accepts effort low, high or max, not medium."
 ```
 
 This matters most on OpenRouter, which quietly ignores or replaces settings a model doesn't take.
@@ -110,13 +110,19 @@ let second = try await llm.send(request)
 ```
 
 The message holds more than text. Models pick up their earlier reasoning from it, and providers sign or encrypt
-that reasoning. The library sends it back untouched, and only to a provider that can read it, so you can switch
-models or providers partway through.
+that reasoning. The library sends it back untouched, and only to the server it came from, so you can switch models
+or providers partway through. After a switch, the new provider gets the conversation without the earlier reasoning.
+
+A server is known by the address you reach it at. Moving between a gateway and the provider behind it therefore
+drops the earlier reasoning as well, and so does moving a local server to another port.
 
 Claude can refuse its own earlier reasoning if you edit the history before it. If you must edit, drop the
 reasoning with `request.messages.droppingReasoning()`.
 
-Messages are `Codable`, so you can store them.
+Messages are `Codable`, so you can store them. Along with a reply's reasoning, they keep the address of the server it
+came from: its host name, port and path, as in `gateway.example.com/anthropic`. Keep that in mind before you share a
+stored history, above all if your gateway puts a key or an account in its path. Blocks written by a newer version of the library are kept as ``LLM/LLM/Block/unrecognized(_:)`` and
+stored again unchanged, but they aren't sent.
 
 ### Using tools
 

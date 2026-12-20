@@ -109,6 +109,14 @@ enum ChatReply {
             blocks.append(.text(words))
         }
 
+        // Not something to show as an answer, but it belongs in the history. It goes back as content,
+        // which OpenAI wants in every turn without a tool call, and not as the member it came in.
+        if let refusal = message["refusal"]?.stringValue, !refusal.isEmpty {
+            blocks.append(.opaque(LLM.Opaque(wire: .chatCompletions, json: .object([
+                "type": .string("refusal"), "refusal": .string(refusal),
+            ]))))
+        }
+
         for call in message["tool_calls"]?.arrayValue ?? [] {
             try blocks.append(.toolCall(LLM.OpenAICompatibleAPI.ToolCall(
                 id: call["id"]?.stringValue ?? "",

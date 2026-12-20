@@ -54,7 +54,7 @@ extension LLM.Request {
             for block in result.content {
                 try check(block, against: facts)
             }
-        case .text, .image, .document, .audio, .toolCall, .reasoning, .opaque: break
+        case .text, .image, .document, .audio, .toolCall, .reasoning, .opaque, .unrecognized: break
         }
     }
 

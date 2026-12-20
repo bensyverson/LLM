@@ -22,7 +22,12 @@ public extension LLM {
         case toolResult(ToolResult)
         /// The model's reasoning: `text` is for people and may be empty, `replay` goes back to the provider untouched.
         case reasoning(text: String, replay: Opaque?)
-        /// A block this version of the library doesn't recognize.
+        /// Something a provider sent that this version of the library doesn't recognize. It goes back as it came.
         case opaque(Opaque)
+        /// A stored block that a newer version of the library wrote, whole.
+        ///
+        /// It comes from decoding a history, never from a provider, and encodes as the same object, so
+        /// the newer version can read it again. It isn't sent.
+        case unrecognized(JSONValue)
     }
 }

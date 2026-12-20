@@ -67,13 +67,14 @@ public extension LLM {
     /// - Throws: ``APIError`` if the provider's API can't express the request, or its ``Request/facts`` rule it out.
     static func body(for request: Request, provider: Provider) throws -> Data {
         try request.checkFacts()
-        return try provider.coder(for: request).body(for: request, streaming: false)
+        return try provider.coder(for: request).body(for: request.withoutForeignData(for: provider), streaming: false)
     }
 }
 
 extension LLM {
     private func deliver(_ request: Request, onEvent: (Event) -> Void) async throws -> Response {
         try await reportingFailures {
+            let request = request.withoutForeignData(for: provider)
             try request.checkFacts()
             try await chatRateLimiter.acquire(tokens: request.estimatedTokens)
             let coder = provider.coder(for: request)
@@ -87,7 +88,7 @@ extension LLM {
             if let audio = request.audio {
                 response.settleAudio(audio, limit: request.maxOutputTokens)
             }
-            return response
+            return response.marked(from: provider)
         }
     }
 
@@ -176,7 +177,7 @@ private extension LLM.Request {
             case let .text(text, _), let .reasoning(text, _): text.count
             case let .toolCall(call): call.function.arguments.count
             case let .toolResult(result): result.content.map(length).reduce(0, +)
-            case .image, .document, .audio, .opaque: 0
+            case .image, .document, .audio, .opaque, .unrecognized: 0
             }
         }
         return ((system?.count ?? 0) + messages.flatMap(\.content).map(length).reduce(0, +)) / 2

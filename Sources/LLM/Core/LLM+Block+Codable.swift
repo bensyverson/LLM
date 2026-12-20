@@ -16,9 +16,16 @@ extension LLM.Block: Codable {
         case type, text, phase, data, mediaType, title, format, toolCall, toolResult, replay, opaque
     }
 
+    /// Keeps a block from a newer version of the library as ``LLM/Block/unrecognized(_:)``. A damaged one still throws.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        switch try container.decode(Kind.self, forKey: .type) {
+        guard let kind = try Kind(rawValue: container.decode(String.self, forKey: .type)),
+              !Self.namesUnknownWire(container, forKey: kind == .opaque ? .opaque : .replay)
+        else {
+            self = try .unrecognized(JSONValue(from: decoder))
+            return
+        }
+        switch kind {
         case .text:
             self = try .text(
                 container.decode(String.self, forKey: .text),
@@ -54,7 +61,21 @@ extension LLM.Block: Codable {
         }
     }
 
+    private enum OpaqueKeys: String, CodingKey {
+        case wire
+    }
+
+    private static func namesUnknownWire(_ container: KeyedDecodingContainer<CodingKeys>, forKey key: CodingKeys) -> Bool {
+        let opaque = try? container.nestedContainer(keyedBy: OpaqueKeys.self, forKey: key)
+        guard let wire = try? opaque?.decode(String.self, forKey: .wire) else { return false }
+        return LLM.Wire(rawValue: wire) == nil
+    }
+
     public func encode(to encoder: Encoder) throws {
+        // This has to come first, because asking for a container settles the shape.
+        if case let .unrecognized(json) = self {
+            return try json.encode(to: encoder)
+        }
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case let .text(text, phase):
@@ -87,6 +108,8 @@ extension LLM.Block: Codable {
         case let .opaque(opaque):
             try container.encode(Kind.opaque, forKey: .type)
             try container.encode(opaque, forKey: .opaque)
+        case .unrecognized:
+            break
         }
     }
 }

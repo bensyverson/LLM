@@ -136,6 +136,8 @@ enum ResponsesCoder: WireCoder {
                     closeMessage()
                     items.append(opaque.json)
                 }
+            case .unrecognized:
+                break
             }
         }
         closeMessage()

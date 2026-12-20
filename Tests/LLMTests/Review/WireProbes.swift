@@ -136,26 +136,27 @@ struct WireProbes {
         withKnownIssue("job mQ3pTG") { #expect(replay?.json["reasoning_details"]?.arrayValue?.count == 2) }
     }
 
-    /// Open finding: nothing records which provider a replay came from.
-    @Test func `signed reasoning stays with the provider that made it`() throws {
-        let details = try LLM.Opaque(wire: .chatCompletions, json: parsed(#"{"reasoning_details":[{"type":"reasoning.encrypted","data":"x"}]}"#))
-        let fromOpenRouter = LLM.Message(role: .assistant, content: [.reasoning(text: "A", replay: details), .text("Hi")])
-        let local = try #require(sent(StandardChat.self, [fromOpenRouter])["messages"]?.arrayValue?.first)
-        withKnownIssue("job WU14Wu") { #expect(local["reasoning_details"] == nil) }
-
-        let part = try LLM.Opaque(wire: .chatCompletions, json: parsed(#"{"type":"reference","reference_ids":[1]}"#))
-        let fromMistral = LLM.Message(role: .assistant, content: [.text("Hi"), .opaque(part)])
-        let openAI = try #require(sent(OpenAIChat.self, [fromMistral])["messages"]?.arrayValue?.first)
-        withKnownIssue("job WU14Wu") { #expect(openAI["content"] == .string("Hi")) }
+    /// Open finding. OpenRouter once sent pictures this way.
+    @Test func `members beside the content are kept or remarked on`() throws {
+        let response = try chat(#"{"content":"Here","images":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AA=="}}]}"#)
+        withKnownIssue("job mQ3pTG") { #expect(response.message.content.count > 1 || !response.warnings.isEmpty) }
     }
 
-    /// Open findings.
-    @Test func `what the model sent is kept or remarked on`() throws {
-        let response = try chat(#"{"content":"Here","images":[{"type":"image_url","image_url":{"url":"data:image/png;base64,AA=="}}]}"#)
-        withKnownIssue("job ucmful") { #expect(response.message.content.count > 1 || !response.warnings.isEmpty) }
-        let refusal = try chat(#"{"content":null,"refusal":"No."}"#)
-        let history = try sent(OpenAIChat.self, [.user("a"), refusal.message, .user("b")])["messages"]?.arrayValue
-        withKnownIssue("job ucmful") { #expect(history?.count == 3) }
+    /// OpenAI wants content in every turn without a tool call, so a refusal goes back as a part of it.
+    @Test func `a refusal stays in the history`() throws {
+        let part = try parsed(#"{"type":"refusal","refusal":"No."}"#)
+        let whole = try chat(#"{"content":null,"refusal":"No."}"#)
+        let streamed = try run(ChatStream.self, [chunk(#"{"refusal":"N"}"#), chunk(#"{"refusal":"o."}"#, finish: #""stop""#)]).response
+        for response in [whole, streamed].compactMap(\.self) {
+            #expect(response.text == nil)
+            #expect(response.stopReason == .refusal)
+            #expect(response.message.content == [.opaque(LLM.Opaque(wire: .chatCompletions, json: part))])
+            let history = try sent(OpenAIChat.self, [.user("a"), response.message, .user("b")])["messages"]?.arrayValue
+            #expect(history?.count == 3)
+            #expect(history?[1] == .object(["role": .string("assistant"), "content": .array([part])]))
+        }
+        #expect(streamed != nil)
+        #expect(try chat(#"{"content":"Hi","refusal":""}"#).message.content == [.text("Hi")])
     }
 
     // MARK: - Responses
@@ -274,12 +275,32 @@ struct WireProbes {
         #expect(try JSONDecoder().decode(LLM.Request.self, from: JSONEncoder().encode(request)) == request)
     }
 
-    /// Open finding: one unfamiliar block makes the whole stored history unreadable.
-    @Test func `a block from a future version doesn't cost the history`() {
-        let stored = #"[{"role":"user","content":[{"type":"text","text":"Hi"},{"type":"video","data":"AA=="}]}]"#
-        withKnownIssue("job bOZiHJ") {
-            let messages = try JSONDecoder().decode([LLM.Message].self, from: Data(stored.utf8))
-            #expect(messages.count == 1)
+    /// What a newer version stored comes through an older one unharmed.
+    @Test(arguments: [
+        #"{"type":"video","data":"AA==","more":{"a":[1,null]}}"#,
+        #"{"type":"opaque","opaque":{"wire":"telepathy","json":{"a":1}}}"#,
+        #"{"type":"reasoning","text":"Hm","replay":{"wire":"telepathy","json":{}}}"#,
+    ])
+    func `a block from a future version doesn't cost the history`(block: String) throws {
+        let stored = #"[{"role":"user","content":[{"type":"text","text":"Hi"},\#(block),{"type":"toolResult","toolResult":{"id":"1","isError":false,"content":[\#(block)]}}]},{"role":"assistant","content":[\#(block)]}]"#
+        let messages = try JSONDecoder().decode([LLM.Message].self, from: Data(stored.utf8))
+        let unrecognized = try LLM.Block.unrecognized(parsed(block))
+        #expect(messages.first?.content == [.text("Hi"), unrecognized, .toolResult(LLM.ToolResult(id: "1", content: [unrecognized]))])
+        #expect(try JSONValue(encoding: messages) == parsed(stored))
+
+        for coder in [MessagesCoder.self, ResponsesCoder.self, OpenAIChat.self, MistralChat.self] as [any WireCoder.Type] {
+            let body = try coder.body(for: LLM.Request(model: "m", messages: messages), streaming: false)
+            let text = String(decoding: body, as: UTF8.self)
+            #expect(text.contains("Hi"))
+            #expect(!text.contains("video") && !text.contains("telepathy") && !text.contains("assistant"))
         }
+    }
+
+    @Test(arguments: [
+        #"{"type":"text"}"#, #"{"type":"image","data":1,"mediaType":"image/png"}"#, #"{"text":"Hi"}"#, #"{"type":7}"#,
+        #"{"type":"opaque","opaque":{"json":{}}}"#, #"{"type":"reasoning","text":"Hm","replay":{"wire":"messages"}}"#,
+    ])
+    func `a damaged block still throws`(block: String) {
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(LLM.Block.self, from: Data(block.utf8)) }
     }
 }

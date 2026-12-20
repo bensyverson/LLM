@@ -58,7 +58,7 @@ private func docSnippets(
     _ = info.facts.imageInput
     _ = info.facts.contextWindow
     let checked = LLM.Request(model: info.id, user: "Hello!", effort: .medium, facts: info.facts)
-    try await llm.send(checked)
+    _ = try await llm.send(checked)
 
     for try await event in llm.stream(request) {
         switch event {
@@ -142,7 +142,11 @@ private func docSnippets(
     old.configuration.model = "claude-opus-5-5"
     let converted = await LLM.Request(conversation: old, provider: llm.provider)
     _ = converted
-    do {} catch let error as LLM.APIError where error.kind == .rateLimited { _ = error }
+    do {
+        _ = try await llm.send(migrated)
+    } catch let error as LLM.APIError where error.kind == .rateLimited {
+        _ = error
+    }
 
     // LLM+Catalog.swift doc comment, LLM+Decide.swift doc comment
     _ = try await llm.decide(.init(

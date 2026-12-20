@@ -179,10 +179,8 @@ struct SurfaceProbes {
         #expect(!text.contains("| `.anthropic`, `.mistral` | None |"), "The table says Mistral has no API, but a request is sent")
     }
 
-    @Test func `T1 ToolChoice none written in full is kept, and a bare one is nil`() {
+    @Test func `T1 ToolChoice none written in full is kept`() {
         let full = LLM.Request(model: "m", user: "x", toolChoice: LLM.OpenAICompatibleAPI.ToolChoice.none)
         #expect(full.toolChoice != nil)
-        let bare = LLM.Request(model: "m", user: "x", toolChoice: .none)
-        #expect(bare.toolChoice == nil, "documented trap")
     }
 }

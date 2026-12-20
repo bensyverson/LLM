@@ -71,17 +71,22 @@ public extension LLM {
     }
 
     /// Provider data the library doesn't interpret. It is sent back as it came,
-    /// and only to the API format that produced it.
+    /// and only to the server and API format that produced it.
     struct Opaque: Friendly {
         /// The API format the data belongs to.
         public var wire: Wire
         /// The data itself.
         public var json: JSONValue
+        /// The server the data came from: the host, port and path of its base URL, such as `api.openai.com`.
+        ///
+        /// The library fills this in on every reply. `nil` means unknown, and is sent to any server that speaks ``wire``.
+        public var source: String?
 
         /// Creates a piece of provider data.
-        public init(wire: Wire, json: JSONValue) {
+        public init(wire: Wire, json: JSONValue, source: String? = nil) {
             self.wire = wire
             self.json = json
+            self.source = source
         }
     }
 }

@@ -140,6 +140,8 @@ enum MessagesCoder: WireCoder {
             return replay?.wire == .messages ? replay?.json : nil
         case let .opaque(opaque):
             return opaque.wire == .messages ? opaque.json : nil
+        case .unrecognized:
+            return nil
         }
     }
 

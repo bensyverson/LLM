@@ -221,7 +221,7 @@ extension ChatCompletionsCoder {
             ])
         case let .opaque(opaque):
             return opaque.wire == .chatCompletions ? opaque.json : nil
-        case .toolCall, .toolResult, .reasoning:
+        case .toolCall, .toolResult, .reasoning, .unrecognized:
             return nil
         }
     }

@@ -11,7 +11,7 @@ public extension LLM {
     /// Get a model's facts from ``LLM/modelInfo(for:)``, or write them yourself. Pass them in
     /// ``Request/facts`` to have requests checked against them before anything is sent.
     struct ModelFacts: Friendly {
-        /// The efforts the model accepts, from least to most. Includes ``Effort/none`` if it can be
+        /// The efforts the model accepts, from least to most. Includes ``Effort/off`` if it can be
         /// told not to think, and is empty if it refuses the setting altogether.
         public var efforts: [Effort]?
         /// Whether the model sees images.
